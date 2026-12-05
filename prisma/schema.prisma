@@ -1,12 +1,8 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
-  // output   = "../app/generated/prisma"
 }
 
 datasource db {
@@ -23,7 +19,7 @@ model Character {
   description String
   stats       Json              // { hp, attack, defense, speed }
   movePool    Json              // [{ name, type, power, description }]
-  abilities   Json              // { special, hidden }
+  abilities   Json              // { special: { id, name, description }, hidden: { id, name, description } }
   theme       Json              // { primaryColor, secondaryColor, borderColor, glowColor }
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -33,37 +29,42 @@ model Move {
   id                 String    @id @default(cuid())
   name               String
 
-  // Classification
+  // Legacy Classification
   categories         String[]  // e.g., ["target", "domain", "protection", "exception"]
-  roles              String[]  // e.g., ["damage", "support", "selfsupport", "supportpartymember" "selfheal", "healpartymember"]
+  roles              String[]  // e.g., ["damage", "support", "selfsupport", "supportpartymember", "selfheal", "healpartymember"]
   effects            String[]  // e.g., ["buff", "debuff"]
-  affectedStats      Json       // e.g., [{ "stat": "attack", "amount": -40 }, { "stat": "speed", "amount": -20 }]
-  affectedStats2     Json       // e.g., [{ "stat": "attack", "amount": -40 }, { "stat": "speed", "amount": -20 }]
+  affectedStats      Json       // e.g., [{ "stat": "attack", "stage": -1 }]
+  affectedStats2     Json       // Party member stat changes (requires role "supportpartymember")
+  selfeffects        Json      @default("[]") // Self stat changes (requires role "selfsupport")
+
+  // Engine v2 Classification (additive defaults — preserves all existing DB rows)
+  element            String    @default("normal")
+  category           String    @default("DAMAGE")
+  priority           Int       @default(0)
+  target             String    @default("SINGLE")
+  moveEffects        Json      @default("[]") // MoveEffect[]
 
   // Battle mechanics
   power              Int       // 0–100
   accuracy           Int       // 0–100
   healamount         Int
+  cooldown           Int       @default(0) // Turns before the move can be used again
   targetTypes        String[]  // e.g., ["single", "double", "all", "self"]
   duration           Int       // Duration in turns
   moveType           String    // "physical" | "special"
   contact            Boolean   // true = contact move
 
   // Special case handling
-  exceptionHandler   String?   // (Optional) Store function name or serialized logic
+  exceptionHandler   String?
 
   // Multimedia
-  moveSound          String?   // Path or file reference
-  animation          String?   // Animation reference
+  moveSound          String?
+  animation          String?
 
   // Metadata
-  relatedCharacters  String[]  // Array of character IDs
-  description        String?   // Tooltip/lore text
+  relatedCharacters  String[]
+  description        String?
 
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 }
-
-
-
-

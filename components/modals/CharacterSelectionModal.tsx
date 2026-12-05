@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import CharacterCard from "@/components/CharacterCard/page";
+import { Plus, X } from "lucide-react";
 
 type Move = { name: string; type: string; power?: number; description?: string };
 
@@ -27,7 +28,16 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
       } else if (prev.length < 4) {
         const char = characters.find((c) => c.id === id);
         if (!char) return prev;
-        return [...prev, { id: char.id, name: char.name, moves: char.movePool.slice(0, 4) }];
+        return [
+          ...prev,
+          {
+            id: char.id,
+            name: char.name,
+            image: char.image,
+            universe: char.universe,
+            moves: char.movePool.slice(0, 4),
+          },
+        ];
       }
       return prev;
     });
@@ -38,6 +48,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
   };
 
   const handleConfirm = () => {
+    if (selected.length !== 4) return;
     onConfirm(player, selected);
     onClose();
     setSelected([]);
@@ -46,41 +57,89 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        className="!w-[95vw] !max-w-[1800px] max-h-[90vh] overflow-y-auto bg-gradient-to-b from-purple-900 via-indigo-900 to-black border border-purple-700 shadow-2xl rounded-3xl p-6"
-        style={{ width: "98vw", maxWidth: "1800px" }}
+        className="!w-[95vw] !max-w-[1250px] max-h-[92vh] flex flex-col bg-gradient-to-b from-[#0b1026] via-[#090d1f] to-black border border-white/10 shadow-2xl rounded-3xl p-6 overflow-hidden"
       >
-        <DialogHeader>
-          <DialogTitle className="text-3xl font-extrabold text-center text-white drop-shadow-lg tracking-wide">
-            Select Your Champions, <span className="text-purple-400">{player}</span>
+        <DialogHeader className="shrink-0">
+          <DialogTitle className="text-2xl sm:text-3xl font-extrabold text-center text-white tracking-tight">
+            Select Your Champions, <span className="text-indigo-400">{player}</span>
           </DialogTitle>
-          <p className="text-center text-gray-300 mt-2 text-sm opacity-80">
-            Choose <span className="text-purple-300 font-semibold">exactly 4</span> fighters for your team
+          <p className="text-center text-white/55 mt-1 text-xs sm:text-sm">
+            Choose 4 fighters • Click a card to select • Click ↻ to flip &amp; customize moves
           </p>
         </DialogHeader>
 
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {characters.map((char) => (
-            <CharacterCard
-              key={char.id}
-              character={char}
-              selected={selected.some((c) => c.id === char.id)}
-              onSelect={toggleSelect}
-              onSelectionChange={(id, data) => handleSelectionChange(id, data.moves)}
-            />
-          ))}
+        {/* Scrollable Compact Card Grid */}
+        <div className="mt-4 flex-1 overflow-y-auto px-2 py-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 justify-items-center">
+          {characters.map((char) => {
+            const idx = selected.findIndex((c) => c.id === char.id);
+            return (
+              <CharacterCard
+                key={char.id}
+                character={char}
+                selected={idx !== -1}
+                selectionOrder={idx !== -1 ? idx + 1 : undefined}
+                onSelect={toggleSelect}
+                onSelectionChange={(id, data) => handleSelectionChange(id, data.moves)}
+              />
+            );
+          })}
         </div>
 
-        <div className="mt-8 flex justify-end">
+        {/* Bottom Dock: Selected Team (X/4) + Confirm Team */}
+        <div className="mt-4 shrink-0 flex flex-wrap items-center justify-between gap-4 bg-white/[0.04] border border-white/10 rounded-2xl px-5 py-3">
+          <div className="flex items-center gap-4 flex-wrap">
+            <span className="text-xs sm:text-sm font-bold tracking-wider uppercase text-white/80">
+              Selected Team ({selected.length}/4)
+            </span>
+
+            <div className="flex items-center gap-2.5">
+              {[0, 1, 2, 3].map((slotIdx) => {
+                const picked = selected[slotIdx];
+                if (!picked) {
+                  return (
+                    <div
+                      key={`slot-${slotIdx}`}
+                      className="w-12 h-12 rounded-xl border border-dashed border-white/20 bg-white/[0.02] flex items-center justify-center text-white/30"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={`slot-${slotIdx}`}
+                    onClick={() => toggleSelect(picked.id)}
+                    title={`Click to remove ${picked.name}`}
+                    className="relative group w-12 h-12 rounded-xl overflow-hidden border-2 border-white shadow-[0_0_12px_rgba(255,255,255,0.45)] cursor-pointer"
+                  >
+                    <img
+                      src={picked.image || "/images/landing-bg.png"}
+                      alt={picked.name}
+                      className="w-full h-full object-cover object-top"
+                    />
+                    <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-white text-black text-[10px] font-extrabold flex items-center justify-center">
+                      {slotIdx + 1}
+                    </span>
+                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                      <X className="w-4 h-4 text-white" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <Button
             onClick={handleConfirm}
             disabled={selected.length !== 4}
-            className={`px-8 py-4 text-lg font-semibold rounded-2xl transition-all duration-300 ${
+            className={`px-7 py-5 text-sm sm:text-base font-extrabold tracking-wide uppercase rounded-xl transition-all duration-300 ${
               selected.length === 4
-                ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:scale-105 shadow-lg"
-                : "bg-gray-600 cursor-not-allowed opacity-60"
+                ? "bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(139,92,246,0.65)] hover:scale-105"
+                : "bg-white/10 text-white/40 cursor-not-allowed"
             }`}
           >
-            Confirm Selection
+            Confirm Team
           </Button>
         </div>
       </DialogContent>

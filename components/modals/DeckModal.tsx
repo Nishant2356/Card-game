@@ -20,8 +20,8 @@ export default function DeckModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+        <DialogHeader className="sr-only">
+          <DialogTitle>Your Deck</DialogTitle>
         </DialogHeader>
         <PlayerDeck deck={deck} title={title} swapMethod={swapMethod} showSwap={showSwap} />
       </DialogContent>

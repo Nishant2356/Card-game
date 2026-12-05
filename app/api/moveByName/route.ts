@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { getLocalMoves } from "@/lib/localDb";
 
 export async function GET(req: Request) {
   try {
@@ -9,16 +7,14 @@ export async function GET(req: Request) {
     const namesParam = searchParams.get("names");
 
     if (!namesParam) {
-      return NextResponse.json({ error: "Missing 'names' query parameter" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Missing 'names' query parameter" },
+        { status: 400 }
+      );
     }
 
     const names = namesParam.split(",").map((n) => n.trim());
-
-    const moves = await prisma.move.findMany({
-      where: {
-        name: { in: names },
-      },
-    });
+    const moves = getLocalMoves().filter((m: any) => names.includes(m.name));
 
     return NextResponse.json(moves);
   } catch (error) {

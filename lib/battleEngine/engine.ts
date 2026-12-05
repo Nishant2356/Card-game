@@ -1,0 +1,794 @@
+// =============================================================================
+// MASTER BATTLE ENGINE — Authoritative Turn Processor
+// Mirrors the Pokémon Emerald battle loop (src/battle_main.c):
+//   1. Priority + Speed sorting
+//   2. Pre-move gate (faint, sleep, freeze, paralysis, flinch)
+//   3. Move-prevent / Immunity ability hooks
+//   4. Accuracy check
+//   5. Damage + Critical hit + Contact abilities + On-damage-taken abilities
+//   6. Secondary effect rolls (Serene Grace / Shield Dust)
+//   7. Faint check + On-faint abilities (Moxie)
+//   8. End-of-turn abilities + Burn/Poison DOT ticks
+// =============================================================================
+
+import {
+  BattleCard,
+  BattleLogEntry,
+  Deck,
+  GameState,
+  Move,
+  MoveEffect,
+  PlayerType,
+  SelectedMove,
+  StatName,
+  TargetDetails,
+} from "../../app/types";
+import { abilityBattleEffects, applyAbilityResult, hasCardAbility } from "./abilities";
+import { calculateDamage, rollCritical } from "./damage";
+import { processAllSecondaryEffects } from "./secondaryEffects";
+import { createDefaultStatStages, recalcCurrentStats } from "./statStages";
+
+// ---------------------------------------------------------------------------
+// CONVERSION / NORMALIZATION HELPERS
+// ---------------------------------------------------------------------------
+
+/**
+ * Normalizes a Deck or partial BattleCard into a full BattleCard
+ * so legacy client payloads work seamlessly with the new engine.
+ */
+export function ensureBattleCard(card: Deck | BattleCard): BattleCard {
+  const anyCard = card as any;
+  const baseStats = anyCard.character?.baseStats ??
+    anyCard.character?.stats ?? {
+      hp: card.maxHP || 100,
+      attack: 50,
+      defense: 50,
+      speed: 50,
+    };
+
+  const currentHP =
+    typeof anyCard.currentHP === "number"
+      ? anyCard.currentHP
+      : (anyCard.currentStats?.hp ?? card.maxHP ?? 100);
+
+  const statStages = anyCard.statStages
+    ? { ...anyCard.statStages }
+    : createDefaultStatStages();
+
+  const battleCard: BattleCard = {
+    deckid: card.deckid,
+    player: card.player,
+    character: {
+      ...card.character,
+      baseStats,
+      stats: baseStats,
+    },
+    maxHP: card.maxHP || baseStats.hp || 100,
+    currentHP,
+    currentStats: {
+      ...baseStats,
+      ...(anyCard.currentStats ?? {}),
+      hp: currentHP,
+    },
+    statStages,
+    status: anyCard.status ?? null,
+    activeAbility: anyCard.activeAbility ?? "special",
+    flashFireActive: anyCard.flashFireActive ?? false,
+    hasFlinched: anyCard.hasFlinched ?? false,
+    sleepTurns: anyCard.sleepTurns ?? 0,
+    moveCooldowns: anyCard.moveCooldowns ? { ...anyCard.moveCooldowns } : {},
+  };
+
+  battleCard.currentStats = recalcCurrentStats(battleCard);
+  return battleCard;
+}
+
+/**
+ * Extracts structured MoveEffect[] from either the new `move.effects` format
+ * or legacy `affectedStats` / `affectedStats2` arrays.
+ */
+function normalizeMoveEffects(move: Move): MoveEffect[] {
+  const normalized: MoveEffect[] = [];
+
+  if (Array.isArray(move.effects) && move.effects.length > 0 && typeof move.effects[0] === "object") {
+    normalized.push(...(move.effects as MoveEffect[]));
+  }
+
+  const resolveStage = (s: { stage?: number; stages?: number; amount?: number }) => {
+    if (typeof s.stage === "number") return s.stage;
+    if (typeof s.stages === "number") return s.stages;
+    const amt = s.amount ?? 0;
+    if (amt > 0) return amt >= 30 ? 2 : 1;
+    if (amt < 0) return amt <= -30 ? -2 : -1;
+    return 0;
+  };
+
+  const roles = Array.isArray(move.roles) ? move.roles : [];
+
+  if (Array.isArray(move.affectedStats) && move.affectedStats.length > 0) {
+    const shouldApplySupport = roles.length === 0 || roles.includes("support");
+    if (shouldApplySupport) {
+      const statChanges = move.affectedStats
+        .filter((s) => s.stat !== "hp")
+        .map((s) => ({ stat: s.stat as StatName, stages: resolveStage(s) }))
+        .filter((s) => s.stages !== 0);
+      if (statChanges.length > 0) {
+        const isSelfMove =
+          move.target === "SELF" ||
+          move.targetTypes?.includes("self");
+        normalized.push({
+          type: "STAT_CHANGE",
+          chance: 100,
+          target: isSelfMove ? "SELF" : "TARGET",
+          statChanges,
+        });
+      }
+    }
+  }
+
+  // affectedStats2 ONLY triggers when roles includes "supportpartymember"
+  if (
+    roles.includes("supportpartymember") &&
+    Array.isArray(move.affectedStats2) &&
+    move.affectedStats2.length > 0
+  ) {
+    const statChanges = move.affectedStats2
+      .filter((s) => s.stat !== "hp")
+      .map((s) => ({ stat: s.stat as StatName, stages: resolveStage(s) }))
+      .filter((s) => s.stages !== 0);
+    if (statChanges.length > 0) {
+      normalized.push({
+        type: "STAT_CHANGE",
+        chance: 100,
+        target: "PARTY_MEMBER",
+        statChanges,
+      });
+    }
+  }
+
+  // selfeffects ONLY triggers when roles includes "selfsupport"
+  if (
+    roles.includes("selfsupport") &&
+    Array.isArray(move.selfeffects) &&
+    move.selfeffects.length > 0
+  ) {
+    const statChanges = move.selfeffects
+      .filter((s) => s.stat !== "hp")
+      .map((s) => ({ stat: s.stat as StatName, stages: resolveStage(s) }))
+      .filter((s) => s.stages !== 0);
+    if (statChanges.length > 0) {
+      normalized.push({
+        type: "STAT_CHANGE",
+        chance: 100,
+        target: "SELF",
+        statChanges,
+      });
+    }
+  }
+
+  return normalized;
+}
+
+// ---------------------------------------------------------------------------
+// TURN ORDERING (Priority first, then Speed)
+// ---------------------------------------------------------------------------
+
+function sortMovesByPriorityAndSpeed(
+  moves: SelectedMove[],
+  allCards: BattleCard[]
+): SelectedMove[] {
+  return [...moves].sort((a, b) => {
+    const prioA = a.actionType === "swap" ? 6 : (a.move?.priority ?? 0);
+    const prioB = b.actionType === "swap" ? 6 : (b.move?.priority ?? 0);
+    if (prioB !== prioA) return prioB - prioA;
+
+    const cardA = allCards.find((c) => c.deckid === a.deckid);
+    const cardB = allCards.find((c) => c.deckid === b.deckid);
+    const speedA = cardA?.currentStats.speed ?? 0;
+    const speedB = cardB?.currentStats.speed ?? 0;
+
+    if (speedB !== speedA) return speedB - speedA;
+    return Math.random() - 0.5; // speed tie
+  });
+}
+
+// ---------------------------------------------------------------------------
+// TARGET SLOT RESOLUTION (2v2 active slot resolution)
+// ---------------------------------------------------------------------------
+
+function resolveTargetCard(
+  target: TargetDetails,
+  p1Deck: BattleCard[],
+  p2Deck: BattleCard[]
+): BattleCard | null {
+  const targetDeck = target.player === "Player 1" ? p1Deck : p2Deck;
+  const activeCount = Math.min(2, targetDeck.length);
+
+  // 1. Always resolve strictly by active slot index (0 or 1) so switched-in cards take the hit
+  if (
+    typeof target.targetIndex === "number" &&
+    target.targetIndex >= 0 &&
+    target.targetIndex < activeCount
+  ) {
+    return targetDeck[target.targetIndex] ?? null;
+  }
+
+  // 2. Fallback by deckid only if no valid active slot index was provided
+  return targetDeck.find((c) => c.deckid === target.deckid) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// PRE-MOVE GATE (Cmd_attackcanceler equivalent)
+// ---------------------------------------------------------------------------
+
+function checkCanAct(
+  attacker: BattleCard,
+  log: BattleLogEntry[]
+): boolean {
+  if (attacker.currentHP <= 0) return false;
+
+  if (attacker.hasFlinched) {
+    attacker.hasFlinched = false;
+    log.push({
+      type: "status",
+      message: `${attacker.character.name} flinched and couldn't move!`,
+      actorDeckid: attacker.deckid,
+    });
+    return false;
+  }
+
+  if (attacker.status === "sleep") {
+    const turnsLeft = attacker.sleepTurns ?? 0;
+    if (turnsLeft <= 0) {
+      attacker.status = null;
+      log.push({
+        type: "status",
+        message: `${attacker.character.name} woke up!`,
+        actorDeckid: attacker.deckid,
+      });
+    } else {
+      attacker.sleepTurns = turnsLeft - 1;
+      log.push({
+        type: "status",
+        message: `${attacker.character.name} is fast asleep!`,
+        actorDeckid: attacker.deckid,
+      });
+      return false;
+    }
+  }
+
+  if (attacker.status === "freeze") {
+    if (Math.random() < 0.2) {
+      attacker.status = null;
+      log.push({
+        type: "status",
+        message: `${attacker.character.name} thawed out!`,
+        actorDeckid: attacker.deckid,
+      });
+    } else {
+      log.push({
+        type: "status",
+        message: `${attacker.character.name} is frozen solid!`,
+        actorDeckid: attacker.deckid,
+      });
+      return false;
+    }
+  }
+
+  if (attacker.status === "paralysis" && Math.random() < 0.25) {
+    log.push({
+      type: "status",
+      message: `${attacker.character.name} is paralyzed! It can't move!`,
+      actorDeckid: attacker.deckid,
+    });
+    return false;
+  }
+
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// SWITCH-IN HOOK HELPER
+// ---------------------------------------------------------------------------
+
+export function triggerSwitchInForCard(
+  enteringCard: BattleCard,
+  p1Deck: BattleCard[],
+  p2Deck: BattleCard[]
+): BattleLogEntry[] {
+  const allActive = [...p1Deck.slice(0, 2), ...p2Deck.slice(0, 2)];
+  const result = abilityBattleEffects({
+    hook: "ON_SWITCH_IN",
+    card: enteringCard,
+    allActiveCards: allActive,
+  });
+  return applyAbilityResult(result, [...p1Deck, ...p2Deck]);
+}
+
+/**
+ * Fires ON_SWITCH_IN abilities for all initial active cards at battle start,
+ * ordered by Speed descending (matching Pokémon Emerald).
+ */
+export function triggerBattleStartSwitchIns(
+  currentState: GameState
+): { newState: GameState; log: BattleLogEntry[] } {
+  const p1Deck: BattleCard[] = currentState.player1Deck.map(ensureBattleCard);
+  const p2Deck: BattleCard[] = currentState.player2Deck.map(ensureBattleCard);
+  const allActive = [...p1Deck.slice(0, 2), ...p2Deck.slice(0, 2)].sort(
+    (a, b) => (b.currentStats.speed ?? 0) - (a.currentStats.speed ?? 0)
+  );
+
+  const log: BattleLogEntry[] = [];
+  for (const card of allActive) {
+    if (card.currentHP <= 0) continue;
+    log.push(...triggerSwitchInForCard(card, p1Deck, p2Deck));
+  }
+
+  return {
+    newState: {
+      ...currentState,
+      player1Deck: p1Deck as unknown as Deck[],
+      player2Deck: p2Deck as unknown as Deck[],
+      log,
+    },
+    log,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// FAINT MAP BUILDER
+// ---------------------------------------------------------------------------
+
+function buildFaintMap(deck: BattleCard[]): {
+  map: { [deckid: string]: boolean };
+  activeCount: number;
+} {
+  const map: { [deckid: string]: boolean } = {};
+  let activeCount = 0;
+  for (const card of deck) {
+    const fainted = card.currentHP <= 0;
+    map[card.deckid] = fainted;
+    if (!fainted) activeCount++;
+  }
+  return { map, activeCount };
+}
+
+// ---------------------------------------------------------------------------
+// MASTER TURN PROCESSOR
+// ---------------------------------------------------------------------------
+
+export function processTurn(
+  currentState: GameState,
+  selectedMoves: SelectedMove[]
+): { newState: GameState; log: BattleLogEntry[] } {
+  const log: BattleLogEntry[] = [];
+
+  const p1Deck: BattleCard[] = currentState.player1Deck.map(ensureBattleCard);
+  const p2Deck: BattleCard[] = currentState.player2Deck.map(ensureBattleCard);
+  const allCards = [...p1Deck, ...p2Deck];
+
+  const sortedMoves = sortMovesByPriorityAndSpeed(selectedMoves, allCards);
+  const usedMovesForCooldown: { card: BattleCard; moveName: string; cooldown: number }[] = [];
+
+  // ── 1. EXECUTE SWAPS (PRIORITY +6) & MOVES IN SPEED ORDER ──────────────
+  for (const selection of sortedMoves) {
+    // Handle queued Pokémon-style switch-out action
+    if (selection.actionType === "swap" && selection.swapTarget) {
+      const targetDeck = selection.player === "Player 1" ? p1Deck : p2Deck;
+      const active = targetDeck.slice(0, 2);
+      const benched = targetDeck.slice(2);
+      if (benched.length === 0) continue;
+
+      const aIdx = Math.max(0, Math.min(selection.swapTarget.activeIndex, active.length - 1));
+      let bIdx = benched.findIndex((c) => c.deckid === selection.swapTarget!.benchDeckid);
+      if (bIdx === -1) {
+        bIdx = Math.max(0, Math.min(selection.swapTarget.benchIndex, benched.length - 1));
+      }
+
+      const enteringCard = benched[bIdx];
+      const leavingCard = active[aIdx];
+      if (!enteringCard || enteringCard.currentHP <= 0) continue;
+
+      active[aIdx] = enteringCard;
+      benched[bIdx] = leavingCard;
+      const updated = [...active, ...benched];
+      if (selection.player === "Player 1") {
+        p1Deck.splice(0, p1Deck.length, ...updated);
+      } else {
+        p2Deck.splice(0, p2Deck.length, ...updated);
+      }
+
+      const cloneDeckSnapshot = (d: BattleCard[]) =>
+        d.map((c) => ({
+          ...c,
+          currentStats: { ...c.currentStats },
+          statStages: { ...c.statStages },
+          moveCooldowns: c.moveCooldowns ? { ...c.moveCooldowns } : {},
+        })) as unknown as Deck[];
+
+      log.push({
+        type: "swap",
+        message: `${leavingCard.character.name} switched out for ${enteringCard.character.name}!`,
+        actorDeckid: enteringCard.deckid,
+        deckUpdates: {
+          player1Deck: cloneDeckSnapshot(p1Deck),
+          player2Deck: cloneDeckSnapshot(p2Deck),
+        },
+        delay: 1000,
+      });
+
+      const switchInLogs = triggerSwitchInForCard(enteringCard, p1Deck, p2Deck);
+      log.push(...switchInLogs);
+      continue;
+    }
+
+    const attacker = allCards.find((c) => c.deckid === selection.deckid);
+    if (!attacker || !checkCanAct(attacker, log)) {
+      continue;
+    }
+
+    const move = selection.move;
+    const remainingCd = attacker.moveCooldowns?.[move.name] ?? 0;
+    if (remainingCd > 0) {
+      log.push({
+        type: "miss",
+        message: `${attacker.character.name}'s ${move.name} is on cooldown (${remainingCd} turns left)!`,
+        actorDeckid: attacker.deckid,
+        sound: "miss",
+        delay: 900,
+      });
+      continue;
+    }
+
+    if ((move.cooldown ?? 0) > 0) {
+      usedMovesForCooldown.push({
+        card: attacker,
+        moveName: move.name,
+        cooldown: move.cooldown!,
+      });
+    }
+    const resolvedTargetIds = selection.targets
+      .map((t) => resolveTargetCard(t, p1Deck, p2Deck)?.deckid)
+      .filter((id): id is string => Boolean(id));
+
+    log.push({
+      type: "move",
+      message: `${attacker.character.name} used ${move.name}!`,
+      actorDeckid: attacker.deckid,
+      targetDeckids: resolvedTargetIds,
+      moveSound: move.moveSound,
+      delay: 1100,
+    });
+
+    // Accuracy check (0 = never misses, like Swift / Aerial Ace)
+    const accuracy = move.accuracy ?? 100;
+    if (accuracy > 0 && Math.random() * 100 >= accuracy) {
+      log.push({
+        type: "miss",
+        message: `${attacker.character.name}'s attack missed!`,
+        actorDeckid: attacker.deckid,
+        sound: "miss",
+        delay: 1000,
+      });
+      continue;
+    }
+
+    const moveEffects = normalizeMoveEffects(move);
+    const roles = Array.isArray(move.roles) ? move.roles : [];
+    const perTargetEffects = moveEffects.filter(
+      (e) => e.target === "TARGET" || e.type === "HEAL" || e.type === "RECOIL"
+    );
+    const perMoveEffects = moveEffects.filter(
+      (e) => e.target !== "TARGET" && e.type !== "HEAL" && e.type !== "RECOIL"
+    );
+    const healAmount = move.healAmount ?? move.healamount ?? 0;
+
+    const attackerSideActive = (attacker.player === "Player 1" ? p1Deck : p2Deck).slice(0, 2);
+    const partyMember =
+      attackerSideActive.find((c) => c.deckid !== attacker.deckid && c.currentHP > 0) ?? null;
+
+    let anyTargetHit = false;
+
+    for (const targetRef of selection.targets) {
+      const defender = resolveTargetCard(targetRef, p1Deck, p2Deck);
+      if (!defender || defender.currentHP <= 0) continue;
+
+      // Check move-blocking abilities (Damp, etc.)
+      const preventRes = abilityBattleEffects({
+        hook: "ON_MOVE_PREVENTED",
+        card: defender,
+        attacker,
+        move,
+      });
+      if (preventRes.prevented) {
+        log.push(...applyAbilityResult(preventRes, allCards));
+        continue;
+      }
+
+      // Check immunity / absorption abilities (Water Absorb, Flash Fire, Levitate)
+      const immunityRes = abilityBattleEffects({
+        hook: "IMMUNITY",
+        card: defender,
+        attacker,
+        move,
+      });
+      if (immunityRes.prevented) {
+        log.push(...applyAbilityResult(immunityRes, allCards));
+        continue;
+      }
+
+      // Apply damage if damaging move
+      let damageDealt = 0;
+      const isDamaging = (move.power ?? 0) > 0 && move.category !== "STATUS";
+
+      if (isDamaging) {
+        const isCrit = rollCritical(attacker);
+        damageDealt = calculateDamage(attacker, defender, move, isCrit);
+
+        defender.currentHP = Math.max(0, defender.currentHP - damageDealt);
+        defender.currentStats.hp = defender.currentHP;
+
+        if (isCrit) {
+          log.push({
+            type: "crit",
+            message: "A critical hit!",
+            targetDeckids: [defender.deckid],
+            sound: "crit",
+            delay: 900,
+          });
+        }
+        console.log("defender", defender)
+        if (move.contact && hasCardAbility(defender, "limitless")) {
+        
+          log.push({
+            type: "ability",
+            message: `${defender.character.name}'s Limitless absorbed 80% of the contact damage!`,
+            actorDeckid: defender.deckid,
+            sound: "ability",
+            delay: 1050,
+          });
+        }
+
+        log.push({
+          type: "effect",
+          message: `${defender.character.name} took ${damageDealt} damage!`,
+          actorDeckid: attacker.deckid,
+          targetDeckids: [defender.deckid],
+          sound: isCrit ? "crit" : "hit",
+          hpUpdates: [{ deckid: defender.deckid, currentHP: defender.currentHP }],
+          delay: 1200,
+        });
+
+        // Contact ability hook (Static, Flame Body, Rough Skin, Poison Point)
+        if (move.contact && defender.currentHP > 0) {
+          const contactRes = abilityBattleEffects({
+            hook: "ON_CONTACT",
+            card: defender,
+            attacker,
+            move,
+          });
+          if (contactRes.triggered) {
+            log.push(...applyAbilityResult(contactRes, allCards));
+          }
+        }
+
+        // On-damage-taken ability hook (Sun Breathing, etc.)
+        if (defender.currentHP > 0) {
+          const dmgTakenRes = abilityBattleEffects({
+            hook: "ON_DAMAGE_TAKEN",
+            card: defender,
+            attacker,
+            move,
+          });
+          if (dmgTakenRes.triggered) {
+            log.push(...applyAbilityResult(dmgTakenRes, allCards));
+          }
+        }
+      }
+
+      // Flat heal moves (only heal target directly if NOT selfheal / healpartymember)
+      const isSelfHeal = roles.includes("selfheal");
+      const isPartyHeal = roles.includes("healpartymember");
+      if (healAmount > 0 && !isSelfHeal && !isPartyHeal && defender.currentHP > 0) {
+        const prevHP = defender.currentHP;
+        defender.currentHP = Math.min(defender.maxHP, defender.currentHP + healAmount);
+        defender.currentStats.hp = defender.currentHP;
+        const healed = defender.currentHP - prevHP;
+        if (healed > 0) {
+          log.push({
+            type: "effect",
+            message: `${defender.character.name} recovered ${healed} HP!`,
+            targetDeckids: [defender.deckid],
+            sound: "stat_up",
+            hpUpdates: [{ deckid: defender.deckid, currentHP: defender.currentHP }],
+            delay: 1100,
+          });
+        }
+      }
+
+      anyTargetHit = true;
+
+      // Secondary effects targeting this hit target (or drain/recoil)
+      if (perTargetEffects.length > 0) {
+        const secLogs = processAllSecondaryEffects(
+          perTargetEffects,
+          attacker,
+          defender,
+          damageDealt,
+          partyMember
+        );
+        log.push(...secLogs);
+      }
+
+      // Faint check + ON_FAINT ability hook (Moxie)
+      if (defender.currentHP <= 0) {
+        log.push({
+          type: "faint",
+          message: `${defender.character.name} fainted!`,
+          targetDeckids: [defender.deckid],
+          sound: "faint",
+          delay: 1300,
+        });
+
+        if (attacker.deckid !== defender.deckid && attacker.currentHP > 0) {
+          const koRes = abilityBattleEffects({
+            hook: "ON_FAINT",
+            card: attacker,
+            defender,
+            move,
+          });
+          if (koRes.triggered) {
+            log.push(...applyAbilityResult(koRes, allCards));
+          }
+        }
+      }
+    }
+
+    // Per-move SELF / PARTY_MEMBER effects & selfheal / healpartymember (run ONCE per move)
+    if (anyTargetHit && attacker.currentHP > 0) {
+      if (healAmount > 0 && roles.includes("selfheal")) {
+        const prevHP = attacker.currentHP;
+        attacker.currentHP = Math.min(attacker.maxHP, attacker.currentHP + healAmount);
+        attacker.currentStats.hp = attacker.currentHP;
+        const healed = attacker.currentHP - prevHP;
+        if (healed > 0) {
+          log.push({
+            type: "effect",
+            message: `${attacker.character.name} recovered ${healed} HP!`,
+            actorDeckid: attacker.deckid,
+            targetDeckids: [attacker.deckid],
+            sound: "stat_up",
+            hpUpdates: [{ deckid: attacker.deckid, currentHP: attacker.currentHP }],
+            delay: 1100,
+          });
+        }
+      }
+
+      if (healAmount > 0 && roles.includes("healpartymember") && partyMember && partyMember.currentHP > 0) {
+        const prevHP = partyMember.currentHP;
+        partyMember.currentHP = Math.min(partyMember.maxHP, partyMember.currentHP + healAmount);
+        partyMember.currentStats.hp = partyMember.currentHP;
+        const healed = partyMember.currentHP - prevHP;
+        if (healed > 0) {
+          log.push({
+            type: "effect",
+            message: `${partyMember.character.name} recovered ${healed} HP!`,
+            actorDeckid: attacker.deckid,
+            targetDeckids: [partyMember.deckid],
+            sound: "stat_up",
+            hpUpdates: [{ deckid: partyMember.deckid, currentHP: partyMember.currentHP }],
+            delay: 1100,
+          });
+        }
+      }
+
+      if (perMoveEffects.length > 0) {
+        const selfOrAllyLogs = processAllSecondaryEffects(
+          perMoveEffects,
+          attacker,
+          attacker,
+          0,
+          partyMember
+        );
+        log.push(...selfOrAllyLogs);
+      }
+    }
+  }
+
+  // ── 2. END-OF-TURN PHASE (Active cards & cooldown ticks) ───────────────
+  // Tick down existing move cooldowns on all cards, then apply new cooldowns from this turn
+  for (const card of allCards) {
+    if (card.moveCooldowns) {
+      const nextCd: { [moveName: string]: number } = {};
+      for (const [mName, turns] of Object.entries(card.moveCooldowns)) {
+        if (turns > 1) nextCd[mName] = turns - 1;
+      }
+      card.moveCooldowns = nextCd;
+    }
+  }
+  for (const used of usedMovesForCooldown) {
+    used.card.moveCooldowns = {
+      ...(used.card.moveCooldowns ?? {}),
+      [used.moveName]: used.cooldown,
+    };
+  }
+
+  const activeCards = [...p1Deck.slice(0, 2), ...p2Deck.slice(0, 2)];
+
+  for (const card of activeCards) {
+    card.hasFlinched = false;
+    if (card.currentHP <= 0) continue;
+
+    // End-of-turn abilities (Speed Boost, Shed Skin, Rain Dish, Six Eyes, Ackerman Instincts)
+    const eotRes = abilityBattleEffects({
+      hook: "ON_TURN_END",
+      card,
+      allActiveCards: activeCards,
+    });
+    if (eotRes.triggered) {
+      log.push(...applyAbilityResult(eotRes, allCards));
+    }
+
+    // Status condition DOT (Burn / Poison = 1/8 maxHP per turn)
+    if (card.status === "burn" || card.status === "poison") {
+      const dot = Math.max(1, Math.floor(card.maxHP / 8));
+      card.currentHP = Math.max(0, card.currentHP - dot);
+      card.currentStats.hp = card.currentHP;
+      log.push({
+        type: "status",
+        message: `${card.character.name} was hurt by its ${card.status}!`,
+        targetDeckids: [card.deckid],
+        sound: "status",
+        hpUpdates: [{ deckid: card.deckid, currentHP: card.currentHP }],
+        delay: 1100,
+      });
+
+      if (card.currentHP <= 0) {
+        log.push({
+          type: "faint",
+          message: `${card.character.name} fainted!`,
+          targetDeckids: [card.deckid],
+          sound: "faint",
+          delay: 1300,
+        });
+      }
+    }
+  }
+
+  // ── 3. RECOMPUTE FAINT COUNTS & WINNER ─────────────────────────────────
+  const p1Faint = buildFaintMap(p1Deck);
+  const p2Faint = buildFaintMap(p2Deck);
+
+  let winner: PlayerType | null = null;
+  let phase: GameState["phase"] = "SELECTING";
+
+  if (p1Faint.activeCount === 0 && p2Faint.activeCount === 0) {
+    phase = "GAME_OVER";
+  } else if (p1Faint.activeCount === 0) {
+    winner = "Player 2";
+    phase = "GAME_OVER";
+  } else if (p2Faint.activeCount === 0) {
+    winner = "Player 1";
+    phase = "GAME_OVER";
+  }
+
+  const newState: GameState = {
+    ...currentState,
+    player1Deck: p1Deck as unknown as Deck[],
+    player2Deck: p2Deck as unknown as Deck[],
+    faintedPlayer1: p1Faint.map,
+    faintedPlayer2: p2Faint.map,
+    activePlayer1Count: p1Faint.activeCount,
+    activePlayer2Count: p2Faint.activeCount,
+    turn: "Player 1",
+    round: currentState.round + 1,
+    phase,
+    winner,
+    selectedMoves: [],
+    glowingCards: { moveMaker: null, targets: [] },
+    processingMoves: false,
+    log,
+  };
+
+  return { newState, log };
+}

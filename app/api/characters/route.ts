@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { getLocalCharacters } from "@/lib/localDb";
 
 export async function GET() {
-  const characters = await prisma.character.findMany();
+  const characters = getLocalCharacters();
   return NextResponse.json(characters);
 }

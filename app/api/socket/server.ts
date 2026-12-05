@@ -1,79 +1,13 @@
 import { Server, Socket } from "socket.io";
-import express from 'express';
-import { createServer } from 'node:http';
-const playerStack: PlayerType[] = ["Player 1", "Player 2"];
-type PlayerType = "Player 1" | "Player 2";
-type PlayerMap = {
-  [socketId: string]: PlayerType; // No undefined here
-};
-export type Move = {
-  id: string;
-  name: string;
-  categories: string[];
-  roles: string[];
-  effects: string[];
-  affectedStats: { stat: string; amount: number }[];
-  affectedStats2: { stat: string; amount: number }[];
-  power: number;
-  accuracy: number;
-  healamount: number
-  targetTypes: string[];
-  duration: number;
-  moveType: "physical" | "special";
-  contact: boolean;
-  exceptionHandler?: string;
-  moveSound?: string;
-  animation?: string;
-  relatedCharacters: string[];
-  description?: string;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type Deck = {
-  deckid: string;
-  player: "Player 1" | "Player 2";
-  character: Character & { selectedMoves: any[] };
-  maxHP: number;
-  currentStats: any;
-}
-
-export type Ability = { name: string; description: string };
-export type Character = {
-  id: number;
-  name: string;
-  title: string;
-  universe: string;
-  image: string;
-  stats: { hp: number; attack: number; defense: number; speed: number };
-  movePool: Move[];
-  abilities: { special: Ability; hidden: Ability };
-  theme: { primaryColor: string; secondaryColor: string; borderColor: string; glowColor: string };
-};
-
-export type TargetDetails = {
-  deckid: string;
-  character: Character;
-  player: "Player 1" | "Player 2";
-  targetIndex: number; // index of the active slot at selection time (0..)
-};
-
-export type SelectedMove = {
-  deckid: string; // deckid of the move maker card
-  player: "Player 1" | "Player 2";
-  moveMaker: Character;
-  targets: TargetDetails[];
-  move: Move;
-};
-
-export type StatEffect = {
-  id: string;
-  moveDetails: Move;
-  affectedStats: { stat: string; amount: number }[];
-  duration: number;
-  targets: TargetDetails[];
-};
-
+import express from "express";
+import { createServer } from "node:http";
+import { GameState, PlayerType, SelectedMove } from "../../types";
+import {
+  ensureBattleCard,
+  processTurn,
+  triggerBattleStartSwitchIns,
+  triggerSwitchInForCard,
+} from "../../../lib/battleEngine/engine";
 
 interface Player {
   id: string;
@@ -81,26 +15,12 @@ interface Player {
   player: PlayerType;
 }
 
-interface RoomState {
-  player1Deck: Deck[];
-  player2Deck: Deck[];
-  faintedPlayer1: { [key: string]: boolean };
-  faintedPlayer2: { [key: string]: boolean };
-  activePlayer1Count: number,
-  activePlayer2Count: number,
-  turn: PlayerType | null;
-  selectedMoves: SelectedMove[]; // playerId -> move
-  glowingCards: any[];
-  round: number;
-  teamsLoaded: boolean;
-  processingMoves: boolean;
-}
-
-
 interface Room {
   players: Player[];
   roomPlayers: PlayerType[];
-  state: RoomState;
+  state: GameState;
+  initialSwitchInDone?: boolean;
+  pendingMoves: Partial<Record<PlayerType, SelectedMove[]>>;
 }
 
 // In-memory storage for rooms
@@ -110,9 +30,9 @@ const app = express();
 const server = createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:3000", // Your Next.js frontend URL
-    methods: ["GET", "POST"]
-  }
+    origin: "http://localhost:3000", // Next.js frontend URL
+    methods: ["GET", "POST"],
+  },
 });
 
 io.on("connection", (socket: Socket) => {
@@ -128,6 +48,7 @@ io.on("connection", (socket: Socket) => {
     rooms[roomId] = {
       players: [],
       roomPlayers: ["Player 2", "Player 1"],
+      pendingMoves: {},
       state: {
         player1Deck: [],
         player2Deck: [],
@@ -135,24 +56,26 @@ io.on("connection", (socket: Socket) => {
         faintedPlayer2: {},
         activePlayer1Count: 4,
         activePlayer2Count: 4,
-        turn: null,
+        turn: "Player 1",
         selectedMoves: [],
-        glowingCards: [],
+        glowingCards: { moveMaker: null, targets: [] },
         round: 1,
+        phase: "SELECTING",
+        winner: null,
         teamsLoaded: false,
-        processingMoves: false
+        processingMoves: false,
+        log: [],
       },
     };
 
-
     if (rooms[roomId].roomPlayers.length > 0) {
-      const assignedPlayer: PlayerType = rooms[roomId].roomPlayers.pop() as PlayerType; // Take top color
-      rooms[roomId].players.push({ id: socket.id, name: playerName, player: assignedPlayer })
+      const assignedPlayer: PlayerType = rooms[roomId].roomPlayers.pop() as PlayerType;
+      rooms[roomId].players.push({ id: socket.id, name: playerName, player: assignedPlayer });
       socket.join(roomId);
-      socket.emit("roomCreated", { roomId: roomId, player: assignedPlayer });
+      socket.emit("roomCreated", { roomId, player: assignedPlayer });
       console.log(`Room ${roomId} created by ${playerName}`);
     } else {
-      console.log("can only join two players") //no players left
+      console.log("can only join two players");
     }
   });
 
@@ -164,12 +87,12 @@ io.on("connection", (socket: Socket) => {
       return;
     }
 
-    if (rooms[roomId].roomPlayers.length > 0) {
-      const assignedPlayer: PlayerType = rooms[roomId].roomPlayers.pop() as PlayerType; // Take top color
-      rooms[roomId].players.push({ id: socket.id, name: playerName, player: assignedPlayer })
+    if (room.roomPlayers.length > 0) {
+      const assignedPlayer: PlayerType = room.roomPlayers.pop() as PlayerType;
+      room.players.push({ id: socket.id, name: playerName, player: assignedPlayer });
       socket.join(roomId);
     } else {
-      console.log("can only join two players") //no players left
+      console.log("can only join two players");
     }
 
     socket.join(roomId);
@@ -181,33 +104,197 @@ io.on("connection", (socket: Socket) => {
     console.log(`${playerName} joined ${roomId}`);
   });
 
-
   // When a player selects a team
   socket.on("teamSelected", ({ teams, roomId }) => {
     console.log("Team selected for room:", roomId, teams);
-    io.to(roomId).emit("teamSelected", teams); // broadcast to everyone in the room
+    io.to(roomId).emit("teamSelected", teams);
   });
 
-  // Optional: trigger battle prep navigation
+  // Trigger character selection navigation (from waiting room)
+  socket.on("goToPreparation", (roomId: string) => {
+    io.to(roomId).emit("goToPreparation", roomId);
+  });
+
+  // Trigger battle prep navigation
   socket.on("goToBattle", (roomId) => {
     io.to(roomId).emit("goToBattle", roomId);
   });
 
   socket.on("getPlayerData", (roomId) => {
+    if (!rooms[roomId]) return;
     io.to(roomId).emit("getPlayerData", rooms[roomId].players);
   });
-  
-  socket.on('gameNotification', ({ roomId, type, message, originId, ...meta }) => {
-    // validate inputs, sanitize, authorize, etc.
-    // forward to everyone in the room except sender
-    socket.to(roomId).emit('gameNotification', { type, message, originId, ...meta });
+
+  socket.on("gameNotification", ({ roomId, type, message, originId, ...meta }) => {
+    socket.to(roomId).emit("gameNotification", { type, message, originId, ...meta });
   });
 
-  socket.on("syncGameState", ({roomId, gameState}) => {
-    // store it if needed, or just broadcast
-    console.log(roomId, gameState);
+  // Legacy/initial state sync (team initialization & Player 1 turn handoff)
+  socket.on("syncGameState", ({ roomId, gameState }: { roomId: string; gameState: GameState }) => {
+    if (rooms[roomId]) {
+      rooms[roomId].state = gameState;
+    }
     socket.to(roomId).emit("updateGameState", gameState);
   });
+
+  // Trigger ON_SWITCH_IN abilities once when battle starts
+  socket.on("battleStart", ({ roomId, snapshot }: { roomId: string; snapshot?: GameState }) => {
+    const room = rooms[roomId];
+    if (!room || room.initialSwitchInDone) return;
+
+    const baseState =
+      room.state.player1Deck.length > 0 && room.state.player2Deck.length > 0
+        ? room.state
+        : snapshot;
+    if (!baseState || baseState.player1Deck.length === 0 || baseState.player2Deck.length === 0) {
+      return;
+    }
+
+    room.initialSwitchInDone = true;
+    const { newState, log } = triggerBattleStartSwitchIns(baseState);
+    room.state = newState;
+
+    if (log.length > 0) {
+      io.to(roomId).emit("turnResult", { newState, log });
+    }
+  });
+
+  // ── AUTHORITATIVE TURN EXECUTION (Step 8) ─────────────────────────────────
+  socket.on(
+    "submitTurn",
+    ({
+      roomId,
+      selectedMoves,
+      snapshot,
+    }: {
+      roomId: string;
+      selectedMoves: SelectedMove[];
+      snapshot?: GameState;
+    }) => {
+      const room = rooms[roomId];
+      if (!room) return;
+
+      // Use server state, or bootstrap from client snapshot if decks haven't synced yet
+      const baseState =
+        room.state.player1Deck.length > 0 && room.state.player2Deck.length > 0
+          ? room.state
+          : (snapshot ?? room.state);
+
+      const { newState, log } = processTurn(baseState, selectedMoves);
+      room.state = newState;
+
+      // Broadcast authoritative result + battle log to BOTH players
+      io.to(roomId).emit("turnResult", { newState, log });
+    }
+  );
+
+  // ── SIMULTANEOUS TURN CONFIRMATION ──────────────────────────────────────
+  socket.on(
+    "playerConfirmMoves",
+    ({
+      roomId,
+      player,
+      moves,
+      snapshot,
+    }: {
+      roomId: string;
+      player: PlayerType;
+      moves: SelectedMove[];
+      snapshot?: GameState;
+    }) => {
+      const room = rooms[roomId];
+      if (!room) return;
+
+      if (
+        snapshot &&
+        (room.state.player1Deck.length === 0 || room.state.player2Deck.length === 0)
+      ) {
+        room.state = snapshot;
+      }
+
+      room.pendingMoves[player] = moves;
+
+      const p1Ready = room.pendingMoves["Player 1"] !== undefined;
+      const p2Ready = room.pendingMoves["Player 2"] !== undefined;
+
+      io.to(roomId).emit("playerConfirmedStatus", {
+        "Player 1": p1Ready,
+        "Player 2": p2Ready,
+      });
+
+      if (p1Ready && p2Ready) {
+        const combinedMoves = [
+          ...(room.pendingMoves["Player 1"] ?? []),
+          ...(room.pendingMoves["Player 2"] ?? []),
+        ];
+        room.pendingMoves = {};
+
+        io.to(roomId).emit("playerConfirmedStatus", {
+          "Player 1": false,
+          "Player 2": false,
+        });
+
+        const { newState, log } = processTurn(room.state, combinedMoves);
+        room.state = newState;
+        io.to(roomId).emit("turnResult", { newState, log });
+      }
+    }
+  );
+
+  // ── AUTHORITATIVE CARD SWAP + ON_SWITCH_IN ABILITIES ─────────────────────
+  socket.on(
+    "swapCard",
+    ({
+      roomId,
+      player,
+      activeIndex,
+      benchIndex,
+    }: {
+      roomId: string;
+      player: PlayerType;
+      activeIndex: number;
+      benchIndex: number;
+    }) => {
+      const room = rooms[roomId];
+      if (!room) return;
+
+      const p1Deck = room.state.player1Deck.map(ensureBattleCard);
+      const p2Deck = room.state.player2Deck.map(ensureBattleCard);
+      const targetDeck = player === "Player 1" ? p1Deck : p2Deck;
+
+      const active = targetDeck.slice(0, 2);
+      const benched = targetDeck.slice(2);
+      if (benched.length === 0) return;
+
+      const aIdx = Math.max(0, Math.min(activeIndex, active.length - 1));
+      const bIdx = Math.max(0, Math.min(benchIndex, benched.length - 1));
+
+      const enteringCard = benched[bIdx];
+      const leavingCard = active[aIdx];
+
+      active[aIdx] = enteringCard;
+      benched[bIdx] = leavingCard;
+
+      const updatedDeck = [...active, ...benched];
+      const nextP1Deck = player === "Player 1" ? updatedDeck : p1Deck;
+      const nextP2Deck = player === "Player 2" ? updatedDeck : p2Deck;
+
+      const log = [
+        {
+          type: "swap" as const,
+          message: `${enteringCard.character.name} swapped into battle!`,
+          actorDeckid: enteringCard.deckid,
+          delay: 700,
+        },
+        ...triggerSwitchInForCard(enteringCard, nextP1Deck, nextP2Deck),
+      ];
+
+      room.state.player1Deck = nextP1Deck as any;
+      room.state.player2Deck = nextP2Deck as any;
+      room.state.log = log;
+      io.to(roomId).emit("turnResult", { newState: room.state, log });
+    }
+  );
 
   // Handle disconnect
   socket.on("disconnect", () => {
@@ -216,7 +303,6 @@ io.on("connection", (socket: Socket) => {
       room.players = room.players.filter((p) => p.id !== socket.id);
       io.to(roomId).emit("playerLeft", { players: room.players });
 
-      // If room empty, delete
       if (room.players.length === 0) {
         delete rooms[roomId];
         console.log(`Room ${roomId} deleted`);
@@ -225,7 +311,7 @@ io.on("connection", (socket: Socket) => {
   });
 });
 
-const PORT = 3001; // Different port from Next.js
+const PORT = 3001;
 server.listen(PORT, () => {
   console.log(`Socket.IO server running on port ${PORT}`);
 });

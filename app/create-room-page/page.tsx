@@ -9,36 +9,43 @@ import { useSocketContext } from "@/context/SocketContext";
 import { useRouter } from "next/navigation";
 
 type PlayerType = "Player 1" | "Player 2";
-type PlayerMap = {
-    [socketId: string]: PlayerType; // No undefined here
-};
 
 export default function CreateRoomPage() {
-  const { socket, setMyRoomId, setMyName, setPlayerMap, playerMap} = useSocketContext();
+  const { socket, setMyRoomId, setMyName, setPlayerMap, playerMap } = useSocketContext();
   const [roomId, setRoomId] = useState("");
-  const router =  useRouter();
+  const [playerName, setPlayerName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   const handleCreateRoom = () => {
-    if (!roomId.trim()) return;
+    const trimmedRoom = roomId.trim();
+    const trimmedName = playerName.trim() || "Player 1";
+    if (!trimmedRoom || !socket) return;
 
-    socket?.emit("createRoom", { roomId, playerName: "Nishant" });
+    setError(null);
 
-    socket?.on("roomCreated", ({ roomId, player }) => {
-      console.log("Room created successfully:", roomId, "as", player);
-      
+    const onRoomCreated = ({ roomId: createdId, player }: { roomId: string; player: PlayerType }) => {
+      socket.off("roomCreated", onRoomCreated);
+      socket.off("error", onError);
+
+      setMyRoomId(createdId);
+      setMyName(trimmedName);
       setPlayerMap({
         ...playerMap,
-        [socket?.id as string]: player,
+        [socket.id as string]: player,
       });
-      router.push("/battle-preparation");
-    });
+      router.push("/waiting-room");
+    };
 
-    setMyRoomId(roomId);
-    setMyName("Nishant");
+    const onError = (msg: string) => {
+      socket.off("roomCreated", onRoomCreated);
+      socket.off("error", onError);
+      setError(msg);
+    };
 
-    socket?.on("error", (msg) => {
-      console.error("Error:", msg);
-    });
+    socket.on("roomCreated", onRoomCreated);
+    socket.on("error", onError);
+    socket.emit("createRoom", { roomId: trimmedRoom, playerName: trimmedName });
   };
 
   return (
@@ -59,6 +66,19 @@ export default function CreateRoomPage() {
             </p>
           </CardHeader>
           <CardContent className="space-y-5">
+            {/* Player Name */}
+            <div>
+              <label className="block text-sm font-medium text-white/70 mb-1">
+                Your Name
+              </label>
+              <Input
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="Enter your name"
+                className="bg-gray-800/60 border-white/20 text-white placeholder:text-white/40"
+              />
+            </div>
+
             {/* Room Name */}
             <div>
               <label className="block text-sm font-medium text-white/70 mb-1">
@@ -71,6 +91,10 @@ export default function CreateRoomPage() {
                 className="bg-gray-800/60 border-white/20 text-white placeholder:text-white/40"
               />
             </div>
+
+            {error && (
+              <p className="text-sm text-rose-400 text-center">{error}</p>
+            )}
 
             {/* Button */}
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>

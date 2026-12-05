@@ -1,7 +1,9 @@
 "use client";
-import { Move, Ability, Character } from "@/app/types";
+
+import { Move, Character } from "@/app/types";
 import { useState } from "react";
 import { AiOutlineInfoCircle } from "react-icons/ai";
+import { RotateCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface BattleCardProps {
@@ -9,9 +11,13 @@ interface BattleCardProps {
   currentHP: number;
   maxHP: number;
   currentStats: { hp: number; attack: number; defense: number; speed: number };
+  statStages?: { hp?: number; attack?: number; defense?: number; speed?: number };
+  moveCooldowns?: { [moveName: string]: number };
   selectedMoves?: Move[];
   onMoveSelect?: (move: Move | null) => void;
   selectedMove?: Move | null;
+  pendingSwitch?: { benchCharacterName: string } | null;
+  onUndoSwitch?: () => void;
   disabled?: boolean;
   isGlowing?: boolean;
   isTargetGlowing?: boolean;
@@ -22,9 +28,13 @@ export default function BattleCard({
   currentHP,
   maxHP,
   currentStats,
+  statStages,
+  moveCooldowns,
   selectedMoves: initialSelectedMoves,
   onMoveSelect,
   selectedMove,
+  pendingSwitch = null,
+  onUndoSwitch,
   disabled = false,
   isGlowing = false,
   isTargetGlowing = false,
@@ -39,22 +49,19 @@ export default function BattleCard({
   const theme = character.theme || {
     primaryColor: "#00e6ff",
     secondaryColor: "#0033cc",
-    borderColor: "cyan",
+    borderColor: "#38bdf8",
     glowColor: "rgba(0, 150, 255, 0.7)",
   };
 
-  const hpPercent = Math.max(0, (currentHP / maxHP) * 100);
+  const hpPercent = Math.max(0, Math.min(100, (currentHP / (maxHP || 100)) * 100));
   const hpColor =
-    hpPercent > 50 ? "bg-green-500" : hpPercent > 30 ? "bg-yellow-500" : "bg-red-500";
+    hpPercent > 50 ? "bg-emerald-400" : hpPercent > 30 ? "bg-amber-400" : "bg-rose-500";
 
-  const cardWidth = "180px";
-  const cardHeight = "280px";
-
-  const glowStyle = isGlowing 
-    ? { boxShadow: `0 0 20px 10px rgba(0, 255, 0, 0.7)` }
+  const glowStyle = isGlowing
+    ? { boxShadow: "0 0 22px 6px rgba(52, 211, 153, 0.8)" }
     : isTargetGlowing
-    ? { boxShadow: `0 0 20px 10px rgba(255, 0, 0, 0.7)` }
-    : { boxShadow: `0 0 20px ${theme.glowColor}` };
+      ? { boxShadow: "0 0 22px 6px rgba(244, 63, 94, 0.85)" }
+      : { boxShadow: `0 0 18px ${theme.glowColor}` };
 
   const handleMoveClick = (move: Move) => {
     if (disabled) return;
@@ -65,113 +72,117 @@ export default function BattleCard({
     }
   };
 
+  const handleFlip = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFlipped((prev) => !prev);
+  };
+
   return (
     <TooltipProvider>
-      <div className="card-container relative" style={{ perspective: "1000px" }}>
+      <div className="card-container relative select-none" style={{ perspective: "1000px" }}>
         <div
           className={`card relative ${flipped ? "flipped" : ""}`}
           style={{
-            width: cardWidth,
-            height: cardHeight,
-            borderRadius: "14px",
+            width: "190px",
+            height: "295px",
+            borderRadius: "16px",
             transformStyle: "preserve-3d",
-            transition: "transform 0.8s, box-shadow 0.3s",
+            transition: "transform 0.6s, box-shadow 0.3s",
             ...glowStyle,
           }}
         >
-          {/* HP Bar */}
-          <div className="absolute top-2 left-2 right-2 h-2 bg-gray-700 rounded-full overflow-hidden z-30">
+          {/* Floating HP Bar */}
+          <div className="absolute top-2.5 left-2.5 right-10 h-2 bg-black/60 border border-white/20 rounded-full overflow-hidden z-30 backdrop-blur-sm">
             <div
               className={`h-full ${hpColor} transition-all duration-300`}
               style={{ width: `${hpPercent}%` }}
-            ></div>
+            />
           </div>
 
-          {/* FRONT SIDE */}
-          <div
-            className="card-side"
-            style={{
-              position: "absolute",
-              width: "100%",
-              height: "100%",
-              backfaceVisibility: "hidden",
-              borderRadius: "14px",
-              overflow: "hidden",
-              border: `2px solid ${theme.borderColor}`,
-              background: `linear-gradient(145deg, ${theme.primaryColor}, ${theme.secondaryColor})`,
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "flex-start",
-            }}
-            onClick={() => setFlipped(!flipped)}
+          {/* Flip Button */}
+          <button
+            type="button"
+            onClick={handleFlip}
+            title={flipped ? "Show moves" : "Show live stats"}
+            className="absolute top-1.5 right-2 z-30 w-6 h-6 rounded-full bg-black/65 hover:bg-black/90 border border-white/25 text-white flex items-center justify-center backdrop-blur-sm transition"
           >
-            <div
-              style={{
-                width: "100%",
-                height: "120px",
-                borderBottom: `2px solid ${theme.borderColor}`,
-                overflow: "hidden",
-              }}
-            >
-              <img
-                src={character.image}
-                alt={character.name}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  objectPosition: "top",
-                }}
-              />
-            </div>
-            <div style={{ padding: "5px", textAlign: "left" }}>
-              <h2
-                style={{
-                  fontSize: "13px",
-                  fontWeight: "bold",
-                  textAlign: "center",
-                  color: "#fff",
-                  textShadow: `0 0 6px ${theme.glowColor}`,
-                }}
-              >
-                {character.name} - {character.title}
-              </h2>
+            <RotateCw className="w-3 h-3" />
+          </button>
 
-              {/* Abilities Section */}
-              {character.abilities && (
-                <div style={{ marginTop: "4px", marginBottom: "5px" }}>
-                  {["special", "hidden"].map((type) => (
-                    <div
-                      key={type}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        fontSize: "10px",
-                        color: "#fff",
-                        marginBottom: "3px",
-                      }}
-                    >
-                      <strong>{type === "special" ? "Special" : "Hidden"}:</strong>&nbsp;
-                      {character.abilities[type as "special" | "hidden"]?.name || "Unknown"}
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <AiOutlineInfoCircle className="ml-1 cursor-pointer" />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {character.abilities[type as "special" | "hidden"]?.description ||
-                            "No description available"}
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
+          {/* ── FRONT SIDE (Full-Bleed Art + Glassmorphic Move Overlay) ─── */}
+          <div
+            className="card-side absolute inset-0 rounded-2xl overflow-hidden flex flex-col justify-end bg-slate-950"
+            style={{
+              backfaceVisibility: "hidden",
+              border: `2px solid ${theme.borderColor}`,
+            }}
+          >
+            {/* Full-bleed Character Portrait */}
+            <img
+              src={character.image}
+              alt={character.name}
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+
+            {/* Bottom Gradient + Controls */}
+            <div className="relative z-10 pt-10 pb-2 px-2 bg-gradient-to-t from-black/95 via-black/80 to-transparent">
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <h2 className="text-xs font-extrabold text-white truncate drop-shadow">
+                  {character.name}
+                </h2>
+                <span className="text-[10px] font-bold text-white/80 shrink-0">
+                  {Math.max(0, currentHP)}/{maxHP}
+                </span>
+              </div>
+
+              {/* Compact Abilities Row */}
+              {Array.isArray(character.abilities) && character.abilities.length > 0 && (
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {character.abilities.map((ability, idx) => (
+                    <Tooltip key={ability.id || idx}>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-white/90 backdrop-blur-sm cursor-help">
+                          ✨ {ability.name}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">
+                        {ability.description || "No description available"}
+                      </TooltipContent>
+                    </Tooltip>
                   ))}
                 </div>
               )}
 
-              {/* Move List */}
-              <ul style={{ padding: 0, listStyle: "none", marginTop: "4px" }}>
+              {/* Move List or Pending Switch Lock */}
+              {pendingSwitch ? (
+                <div className="mt-1 p-2 rounded-xl bg-indigo-950/90 border border-indigo-400/50 text-center space-y-1.5 backdrop-blur-md">
+                  <div className="text-[10px] font-bold text-indigo-200 uppercase tracking-wide">
+                    🔄 Switching to
+                  </div>
+                  <div className="text-xs font-extrabold text-white truncate">
+                    {pendingSwitch.benchCharacterName}
+                  </div>
+                  {onUndoSwitch && !disabled && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUndoSwitch();
+                      }}
+                      className="w-full py-1 rounded-lg bg-rose-500/80 hover:bg-rose-500 text-white text-[10px] font-bold transition"
+                    >
+                      Undo Switch
+                    </button>
+                  )}
+                </div>
+              ) : (
+              <ul className="space-y-1">
                 {selectedMoves.map((move, idx) => {
                   const isSelected = selectedMove?.name === move.name;
-                  const isDisabled = !!selectedMove && !isSelected;
+                  const cooldownLeft = moveCooldowns?.[move.name] ?? 0;
+                  const isOnCooldown = cooldownLeft > 0;
+                  const isDisabled = isOnCooldown || (!!selectedMove && !isSelected);
+
                   return (
                     <li
                       key={idx}
@@ -180,106 +191,97 @@ export default function BattleCard({
                         if (isDisabled) return;
                         handleMoveClick(move);
                       }}
+                      className={`flex items-center justify-between text-[10px] font-semibold px-2 py-1 rounded-lg border backdrop-blur-md transition ${
+                        isSelected
+                          ? "bg-gradient-to-r from-amber-400 to-orange-500 text-black border-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.7)]"
+                          : isOnCooldown
+                            ? "bg-slate-900/80 text-white/40 border-white/10 cursor-not-allowed"
+                            : "bg-black/55 hover:bg-white/20 text-white border-white/20 cursor-pointer"
+                      }`}
                       style={{
-                        fontSize: "10px",
-                        fontWeight: "bold",
-                        color: "#fff",
-                        background: isSelected
-                          ? "linear-gradient(135deg, #FFD700, #FFA500)"
-                          : `linear-gradient(135deg, ${theme.primaryColor}, ${theme.secondaryColor})`,
-                        border: `1.5px solid ${theme.borderColor}`,
-                        borderRadius: "6px",
-                        padding: "3px",
-                        marginBottom: "3px",
-                        boxShadow: `0 0 4px ${theme.glowColor}`,
-                        opacity: disabled ? 0.4 : isDisabled ? 0.5 : 1,
-                        cursor: disabled ? "not-allowed" : "pointer",
-                        transition: "all 0.2s",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
+                        opacity: disabled ? 0.45 : isDisabled && !isOnCooldown ? 0.5 : 1,
+                        cursor: disabled || isOnCooldown ? "not-allowed" : "pointer",
                       }}
                     >
-                      <span>{move.name}</span>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <AiOutlineInfoCircle className="ml-2 cursor-pointer" />
-                        </TooltipTrigger>
-                        <TooltipContent>{move.description}</TooltipContent>
-                      </Tooltip>
+                      <span className="truncate">{move.name}</span>
+                      <span className="flex items-center shrink-0 ml-1">
+                        {isOnCooldown && (
+                          <span className="text-[9px] px-1 rounded bg-amber-500/25 text-amber-300 mr-1">
+                            ⏳{cooldownLeft}t
+                          </span>
+                        )}
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <AiOutlineInfoCircle
+                              className="cursor-pointer opacity-75 hover:opacity-100"
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-xs">
+                            {isOnCooldown
+                              ? `On cooldown (${cooldownLeft} turn${cooldownLeft > 1 ? "s" : ""} remaining)`
+                              : move.description}
+                          </TooltipContent>
+                        </Tooltip>
+                      </span>
                     </li>
                   );
                 })}
               </ul>
+              )}
             </div>
           </div>
 
-          {/* BACK SIDE */}
+          {/* ── BACK SIDE (Dimmed Full-Bleed Art + Live Stats) ──────────── */}
           <div
-            className="card-side"
+            className="card-side absolute inset-0 rounded-2xl overflow-hidden flex flex-col justify-center p-3 text-white bg-slate-950"
             style={{
               transform: "rotateY(180deg)",
-              position: "absolute",
-              width: "100%",
-              height: "100%",
               backfaceVisibility: "hidden",
-              borderRadius: "14px",
               border: `2px solid ${theme.borderColor}`,
-              background: `linear-gradient(145deg, ${theme.primaryColor}, ${theme.secondaryColor})`,
             }}
-            onClick={() => setFlipped(!flipped)}
+            onClick={handleFlip}
           >
-            <div
-              style={{
-                width: "100%",
-                height: "120px",
-                borderBottom: `2px solid ${theme.borderColor}`,
-                overflow: "hidden",
-              }}
-            >
-              <img
-                src={character.image}
-                alt={character.name}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  objectPosition: "top",
-                }}
-              />
-            </div>
-            <div style={{ padding: "8px", color: "#fff" }}>
-              <h2 style={{ textAlign: "center", fontSize: "13px", marginBottom: "6px" }}>
-                Stats
+            <img
+              src={character.image}
+              alt={character.name}
+              className="absolute inset-0 w-full h-full object-cover object-top opacity-25 blur-[2px]"
+            />
+            <div className="relative z-10 bg-black/60 backdrop-blur-md rounded-xl p-2.5 border border-white/10">
+              <h2 className="text-center text-xs font-extrabold uppercase tracking-wider mb-2.5 text-white">
+                {character.name} — Stats
               </h2>
-              {Object.entries(currentStats).map(([key, value]) => (
-                <div
-                  key={key}
-                  style={{ margin: "4px 0", display: "flex", justifyContent: "space-between" }}
-                >
-                  <span style={{ fontWeight: "bold", fontSize: "10px" }}>{key.toUpperCase()}</span>
+              {Object.entries(currentStats).map(([key, value]) => {
+                const stage = statStages?.[key as keyof typeof statStages] ?? 0;
+                const stageBadge = stage > 0 ? ` (+${stage})` : stage < 0 ? ` (${stage})` : "";
+                return (
                   <div
-                    style={{
-                      flex: 1,
-                      margin: "0 4px",
-                      background: "rgba(255,255,255,0.2)",
-                      height: "7px",
-                      borderRadius: "6px",
-                      border: `1px solid ${theme.borderColor}`,
-                      overflow: "hidden",
-                    }}
+                    key={key}
+                    className="my-1.5 flex items-center justify-between gap-1.5"
                   >
-                    <div
-                      style={{
-                        width: `${value}%`,
-                        height: "100%",
-                        background: `linear-gradient(90deg, ${theme.primaryColor}, ${theme.secondaryColor})`,
-                      }}
-                    ></div>
+                    <span className="font-bold text-[10px] w-12 text-white/80">
+                      {key.toUpperCase()}
+                    </span>
+                    <div className="flex-1 bg-white/15 h-2 rounded-full overflow-hidden border border-white/10">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, Number(value)))}%`,
+                          background: `linear-gradient(90deg, ${theme.primaryColor}, ${theme.secondaryColor})`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-bold w-12 text-right">
+                      {value}
+                      {stageBadge && (
+                        <span className={stage > 0 ? "text-emerald-400" : "text-rose-400"}>
+                          {stageBadge}
+                        </span>
+                      )}
+                    </span>
                   </div>
-                  <span style={{ fontSize: "10px" }}>{value}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -288,9 +290,7 @@ export default function BattleCard({
           .card { position: relative; }
           .flipped { transform: rotateY(180deg); }
           @media (max-width: 768px) {
-            .card { width: 140px !important; height: 220px !important; }
-            .card h2 { font-size: 11px !important; }
-            .card li { font-size: 9px !important; padding: 2px !important; }
+            .card { width: 150px !important; height: 235px !important; }
           }
         `}</style>
       </div>

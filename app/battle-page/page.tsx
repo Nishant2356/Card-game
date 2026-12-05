@@ -1,6 +1,6 @@
 
 "use client";
-import { TargetDetails, SelectedMove, StatEffect, Deck, GameState } from "../types";
+import { TargetDetails, SelectedMove, StatEffect, Deck, GameState, BattleLogEntry } from "../types";
 import { useState, useEffect, useRef, useMemo } from "react";
 import BattleCard from "@/components/BattleCard/page";
 import { Move, Character } from "../types";
@@ -40,7 +40,7 @@ export default function BattlePage() {
   const [turn, setTurn] = useState<"Player 1" | "Player 2">("Player 1");
   const [selectedMoves, setSelectedMoves] = useState<SelectedMove[]>([]);
   const [targetModal, setTargetModal] = useState<{
-    type: "single" | "double";
+    type: "single" | "double" | "select";
     deckid: string; // deckid of the move maker
     moveMaker: Character;
     move: Move;
@@ -59,12 +59,14 @@ export default function BattlePage() {
   const { socket, myRoomId, playerMap } = useSocketContext();
 
   const [canConfirm, setCanConfirm] = useState(true);
+  const [hasConfirmedThisRound, setHasConfirmedThisRound] = useState(false);
+  const [confirmedPlayers, setConfirmedPlayers] = useState<{ "Player 1": boolean; "Player 2": boolean }>({ "Player 1": false, "Player 2": false });
 
   // Helper for unique keys
   const getUniqueKey = (player: string, id: string | number) => `${player}-${id}`;
 
   useEffect(() => {
-    audioRef.current = new Audio('/sounds/background/background_musi.mp3');
+    audioRef.current = new Audio('/sounds/background/background_music.mp3');
     audioRef.current.loop = true;
     audioRef.current.volume = 0.5;
 
@@ -155,8 +157,9 @@ useEffect(() => {
     setPendingToastMessage(null);
   }, [pendingToastMessage]);
 
-  // Handle stat effects at the end of each round
+  // Handle stat effects at the end of each round (legacy offline fallback only)
   useEffect(() => {
+    if (socket && myRoomId) return;
     if (selectedMoves.length > 0 || turn === "Player 2") return;
 
     const runEffects = async () => {
@@ -179,7 +182,7 @@ useEffect(() => {
                 const currentValue =
                   targetDeck[targetIndex].currentStats[statEffect.stat] || 0;
                 targetDeck[targetIndex].currentStats[statEffect.stat] =
-                  currentValue + statEffect.amount;
+                  currentValue + (statEffect.amount ?? (statEffect.stage ?? statEffect.stages ?? 0) * 15);
 
                 // show toast so both sides see stat changes
                 showToast(`${targetDeck[targetIndex].character.name} stat is affected by ${statEffect.stat}`);
@@ -194,7 +197,9 @@ useEffect(() => {
           updatedEffects.splice(i, 1);
           effectsChanged = true;
         }
-        effect.duration--;
+        if (updatedEffects[i]) {
+          updatedEffects[i] = { ...effect, duration: effect.duration - 1 };
+        }
       }
 
       if (effectsChanged) {
@@ -342,7 +347,7 @@ useEffect(() => {
       if (!isFainted) count++; // not fainted => active
     }
 
-    setActivePlayer1Count(count);
+    setActivePlayer2Count(count);
   }, [faintedPlayer2]);
 
 
@@ -359,6 +364,8 @@ useEffect(() => {
     hp: number,
     move: Move | null
   ) => {
+    if (hasConfirmedThisRound || processingMoves) return;
+    if (hp <= 0) return;
     // remove any prior selection for this card (by deckid)
     setSelectedMoves((prev) => prev.filter((m) => !(m.player === player && m.deckid === deckid)));
 
@@ -371,7 +378,7 @@ useEffect(() => {
     if (!moveDetails) return;
 
 
-    for (const targetType of moveDetails.targetTypes) {
+    for (const targetType of (moveDetails.targetTypes ?? [])) {
       if (targetType === "self") {
         const charDeck = player === "Player 1" ? player1Active : player2Active;
         const targetIndex = Math.max(0, charDeck.findIndex((c) => c.deckid === deckid));
@@ -397,6 +404,10 @@ useEffect(() => {
       }
       if (targetType === "double") {
         setTargetModal({ type: "double", deckid, moveMaker: character, move: moveDetails, player });
+        return;
+      }
+      if (targetType === "select") {
+        setTargetModal({ type: "select", deckid, moveMaker: character, move: moveDetails, player });
         return;
       }
     }
@@ -439,8 +450,12 @@ useEffect(() => {
 
   const handleTargetConfirm = () => {
     if (!targetModal) return;
-    const required = targetModal.type === "single" ? 1 : 2;
-    if (tempTargets.length !== required) return;
+    if (targetModal.type === "select") {
+      if (tempTargets.length < 1) return;
+    } else {
+      const required = targetModal.type === "single" ? 1 : 2;
+      if (tempTargets.length !== required) return;
+    }
     addMove(
       targetModal.deckid,
       targetModal.player,
@@ -459,6 +474,7 @@ useEffect(() => {
       } else {
         if (targetModal?.type === "single") return [{ deckid: card.deckid, character: card.character, player: card.player, targetIndex: card.activeIndex }];
         if (targetModal?.type === "double" && prev.length < 2) return [...prev, { deckid: card.deckid, character: card.character, player: card.player, targetIndex: card.activeIndex }];
+        if (targetModal?.type === "select") return [...prev, { deckid: card.deckid, character: card.character, player: card.player, targetIndex: card.activeIndex }];
         return prev;
       }
     });
@@ -533,75 +549,74 @@ useEffect(() => {
     const { benchIndex, swapPlayer } = pendingSwap;
     const isPlayer1 = swapPlayer.toLowerCase().includes("player 1");
 
-    if (isPlayer1) {
-      const prev = player1Deck;
-      const active = prev.slice(0, 2);
-      const benched = prev.slice(2);
-
-      if (benched.length === 0) {
-        setSwapSelectorOpen(false);
-        setPendingSwap(null);
-        setSelectedActiveIndexForSwap(null);
-        return;
-      }
-
-      const bIndex = Math.max(0, Math.min(benchIndex, benched.length - 1));
-      const aIndex = Math.max(0, Math.min(selectedActiveIndexForSwap, active.length - 1));
-
-      const newActive = [...active];
-      const newBenched = [...benched];
-
-      const benchCard = newBenched[bIndex];
-      const activeCard = newActive[aIndex];
-
-      newActive[aIndex] = benchCard;
-      newBenched[bIndex] = activeCard;
-
-      const newDeck = [...newActive, ...newBenched];
-
-      setPlayer1Deck(newDeck);
-
-      // use broadcasted toast
-      showToast(`${benchCard.character.name} swapped into active!`);
-
+    const targetPlayer: "Player 1" | "Player 2" = isPlayer1 ? "Player 1" : "Player 2";
+    const deck = isPlayer1 ? player1Deck : player2Deck;
+    const active = deck.slice(0, 2);
+    const benched = deck.slice(2);
+    if (benched.length === 0) {
       setSwapSelectorOpen(false);
       setPendingSwap(null);
       setSelectedActiveIndexForSwap(null);
-    } else {
-      const prev = player2Deck;
-      const active = prev.slice(0, 2);
-      const benched = prev.slice(2);
-
-      if (benched.length === 0) {
-        setSwapSelectorOpen(false);
-        setPendingSwap(null);
-        setSelectedActiveIndexForSwap(null);
-        return;
-      }
-
-      const bIndex = Math.max(0, Math.min(benchIndex, benched.length - 1));
-      const aIndex = Math.max(0, Math.min(selectedActiveIndexForSwap, active.length - 1));
-
-      const newActive = [...active];
-      const newBenched = [...benched];
-
-      const benchCard = newBenched[bIndex];
-      const activeCard = newActive[aIndex];
-
-      newActive[aIndex] = benchCard;
-      newBenched[bIndex] = activeCard;
-
-      const newDeck = [...newActive, ...newBenched];
-
-      setPlayer2Deck(newDeck);
-
-      // use broadcasted toast
-      showToast(`${benchCard.character.name} swapped into active!`);
-
-      setSwapSelectorOpen(false);
-      setPendingSwap(null);
-      setSelectedActiveIndexForSwap(null);
+      return;
     }
+    const bIdx = Math.max(0, Math.min(benchIndex, benched.length - 1));
+    const aIdx = Math.max(0, Math.min(selectedActiveIndexForSwap, active.length - 1));
+    const leavingCard = active[aIdx];
+    const enteringCard = benched[bIdx];
+
+    if ((enteringCard?.currentStats?.hp ?? 0) <= 0) {
+      toast.error(`${enteringCard.character.name} has fainted and cannot switch in!`);
+      return;
+    }
+
+    // Prevent queuing the same benched card for two slots in the same turn
+    const alreadyQueued = selectedMoves.some(
+      (m) => m.player === targetPlayer && m.actionType === "swap" && m.swapTarget?.benchDeckid === enteringCard.deckid && m.deckid !== leavingCard.deckid
+    );
+    if (alreadyQueued) {
+      toast.error(`${enteringCard.character.name} is already queued to switch in!`);
+      return;
+    }
+
+    const swapAction: SelectedMove = {
+      deckid: leavingCard.deckid,
+      player: targetPlayer,
+      moveMaker: leavingCard.character,
+      targets: [],
+      move: {
+        id: "swap",
+        name: `Switch → ${enteringCard.character.name}`,
+        element: "normal",
+        category: "STATUS",
+        moveType: "special",
+        power: 0,
+        accuracy: 0,
+        priority: 6,
+        target: "SELF",
+        contact: false,
+        effects: [],
+        healAmount: 0,
+        duration: 0,
+        relatedCharacters: [],
+        createdAt: "",
+        updatedAt: "",
+      },
+      actionType: "swap",
+      swapTarget: {
+        activeIndex: aIdx,
+        benchIndex: bIdx,
+        benchDeckid: enteringCard.deckid,
+        benchCharacterName: enteringCard.character.name,
+      },
+    };
+
+    setSelectedMoves((prev) => [
+      ...prev.filter((m) => !(m.player === targetPlayer && m.deckid === leavingCard.deckid)),
+      swapAction,
+    ]);
+    setSwapSelectorOpen(false);
+    setPendingSwap(null);
+    setSelectedActiveIndexForSwap(null);
   };
 
   const cancelSwap = () => {
@@ -650,7 +665,7 @@ useEffect(() => {
 
   const processSupportMoves = (
     supportMove: SelectedMove,
-    affectedStats: { stat: string; amount: number }[] // Explicit parameter
+    affectedStats: { stat: string; stage?: number; stages?: number; amount?: number }[] // Explicit parameter
   ) => {
     if (!affectedStats || !Array.isArray(affectedStats)) return;
 
@@ -851,9 +866,9 @@ useEffect(() => {
       // notify both sides about the move
       showToast(`${moveMaker.name} used ${move.name}`);
 
-      if (move.moveSound) {
-        await playMoveSound(move.moveSound);
-      }
+      // if (move.moveSound) {
+      //   await playMoveSound(move.moveSound);
+      // }
 
       if (!didHit(move.accuracy)) {
         await new Promise((res) => setTimeout(res, 1000));
@@ -864,7 +879,7 @@ useEffect(() => {
       // Use resolvedTargets in a clone of nextMove so processing uses the slot-resolved targets
       const moveToProcess: SelectedMove = { ...nextMove, targets: resolvedTargets };
 
-      for (const category of move.categories) {
+      for (const category of (move.categories ?? [])) {
         if (category === "target") {
           await processTargetMoves(moveToProcess, updatedPlayer1Deck, updatedPlayer2Deck);
           break;
@@ -898,8 +913,15 @@ useEffect(() => {
 
 
   const handleConfirm = () => {
-    if (turn === "Player 1") {
-      setTurn("Player 2");
+    if (socket && myRoomId) {
+      if (hasConfirmedThisRound || processingMoves) return;
+      setHasConfirmedThisRound(true);
+      socket.emit("playerConfirmMoves", {
+        roomId: myRoomId,
+        player: bottomPlayer,
+        moves: selectedMoves,
+        snapshot: sharedState,
+      });
     } else {
       processMoves(selectedMoves);
       setTurn("Player 1");
@@ -942,7 +964,7 @@ useEffect(() => {
       activePlayer2Count,
       turn,
       round,
-      selectedMoves,
+      selectedMoves: [],
       glowingCards,
       teamsLoaded,
       processingMoves,
@@ -966,7 +988,16 @@ useEffect(() => {
 
   useEffect(() => {
     socket?.emit("getPlayerData", myRoomId);
-  }, [])
+  }, []);
+
+  const battleStartEmittedRef = useRef(false);
+  useEffect(() => {
+    if (!socket || !myRoomId || !teamsLoaded || battleStartEmittedRef.current) return;
+    if (mapPlayer !== "Player 1") return;
+    if (player1Deck.length === 0 || player2Deck.length === 0) return;
+    battleStartEmittedRef.current = true;
+    socket.emit("battleStart", { roomId: myRoomId, snapshot: sharedState });
+  }, [socket, myRoomId, teamsLoaded, mapPlayer, player1Deck.length, player2Deck.length]);
    
 
   useEffect(() => {
@@ -982,7 +1013,7 @@ useEffect(() => {
       setActivePlayer1Count(newState.activePlayer1Count)
       setActivePlayer2Count(newState.activePlayer2Count)
       setTurn(newState.turn)
-      setSelectedMoves(newState.selectedMoves)
+      // selectedMoves stays local per player for simultaneous selection
       setGlowingCards(newState.glowingCards)
       setRound(newState.round)
       setOpponentTeamsLoaded(newState.teamsLoaded)
@@ -1003,45 +1034,138 @@ useEffect(() => {
     };
     
   
+    const playBattleSfx = (entry: BattleLogEntry) => {
+      try {
+        // Native moveSound disabled for now so GBA battle SFX play cleanly without collision
+        if (entry.sound) {
+          const sfxAudio = new Audio(`/sounds/battle/${entry.sound}.wav`);
+          sfxAudio.volume = 0.75;
+          sfxAudio.play().catch(() => {});
+        }
+      } catch {
+        // Ignore audio errors if blocked by browser autoplay policy
+      }
+    };
+
+    const applyLiveHpUpdates = (hpUpdates?: { deckid: string; currentHP: number }[]) => {
+      if (!hpUpdates || hpUpdates.length === 0) return;
+      const patchDeck = (deck: Deck[]) =>
+        deck.map((card) => {
+          const update = hpUpdates.find((u) => u.deckid === card.deckid);
+          if (!update) return card;
+          return {
+            ...card,
+            currentHP: update.currentHP,
+            currentStats: { ...card.currentStats, hp: update.currentHP },
+          };
+        });
+      setPlayer1Deck((prev) => patchDeck(prev));
+      setPlayer2Deck((prev) => patchDeck(prev));
+    };
+
+    const handleTurnResult = async ({ newState, log }: { newState: GameState; log: BattleLogEntry[] }) => {
+      setProcessingMoves(true);
+      for (const entry of log || []) {
+        setGlowingCards({
+          moveMaker: entry.actorDeckid ?? null,
+          targets: entry.targetDeckids ?? [],
+        });
+        playBattleSfx(entry);
+        if (entry.deckUpdates) {
+          setPlayer1Deck(entry.deckUpdates.player1Deck);
+          setPlayer2Deck(entry.deckUpdates.player2Deck);
+        }
+        applyLiveHpUpdates(entry.hpUpdates);
+        toast(entry.message, {
+          icon: entry.type === "ability" ? "✨" : entry.type === "faint" ? "💀" : entry.type === "crit" ? "💥" : "⚡",
+          style: { background: "#111827", color: "#fff" },
+        });
+        await new Promise((res) => setTimeout(res, entry.delay ?? 1100));
+      }
+      setGlowingCards({ moveMaker: null, targets: [] });
+      handleUpdateGameState(newState);
+      setSelectedMoves([]);
+      setHasConfirmedThisRound(false);
+      setConfirmedPlayers({ "Player 1": false, "Player 2": false });
+      setProcessingMoves(false);
+    };
+
+    const handlePlayerConfirmedStatus = (status: { "Player 1": boolean; "Player 2": boolean }) => {
+      setConfirmedPlayers(status);
+    };
+
     socket.on("updateGameState", handleUpdateGameState);
     socket.on("getPlayerData", handleGetPlayerData);
-  
+    socket.on("turnResult", handleTurnResult);
+    socket.on("playerConfirmedStatus", handlePlayerConfirmedStatus);
+
     return () => {
       socket.off("updateGameState", handleUpdateGameState);
+      socket.off("getPlayerData", handleGetPlayerData);
+      socket.off("turnResult", handleTurnResult);
+      socket.off("playerConfirmedStatus", handlePlayerConfirmedStatus);
     };
   }, [socket]);
   
 
   // ---------- Presentational helpers (pure, do not change state) ----------
-  const renderPlayerPanel = (playerLabel: "Player 1" | "Player 2", active: Deck[], benched: Deck[], openDeck: () => void) => {
+  const getPlayerDisplayName = (role: "Player 1" | "Player 2") =>
+    playerData?.[role] || role;
+
+  const renderPlayerPanel = (
+    playerLabel: "Player 1" | "Player 2",
+    active: Deck[],
+    benched: Deck[],
+    fullDeck: Deck[],
+    isOwner: boolean,
+    openDeck: () => void
+  ) => {
     const isCurrent = turn === playerLabel;
+    const displayName = getPlayerDisplayName(playerLabel);
     const borderColor = isCurrent ? "border-yellow-400" : "border-gray-700";
     return (
       <div className={`flex flex-col items-center w-full max-w-xs`}>
-        <div className={`w-full flex items-center justify-between bg-gradient-to-r ${playerLabel === "Player 1" ? "from-indigo-900 to-indigo-700" : "from-rose-900 to-rose-700"} p-3 rounded-xl shadow-2xl ring-1 ring-black/60 border ${borderColor}`}>
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-black/40 ring-1 ring-white/10 flex items-center justify-center overflow-hidden">
-              {/* player avatar placeholder */}
-              <span className="text-sm uppercase font-bold text-white/90">{playerLabel.split(" ")[1]}</span>
+        <div className={`w-full flex items-center justify-between bg-gradient-to-r ${isOwner ? "from-indigo-900 to-indigo-700" : "from-rose-900 to-rose-700"} p-3 rounded-xl shadow-2xl ring-1 ring-black/60 border ${borderColor}`}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-full bg-black/40 ring-1 ring-white/10 flex items-center justify-center shrink-0">
+              <span className="text-sm uppercase font-bold text-white/90">{displayName.slice(0, 2)}</span>
             </div>
-            <div>
-              <div className="text-white font-bold">{playerLabel}</div>
-              <div className="text-xs text-white/70">{isCurrent ? "Active" : "Waiting"}</div>
+            <div className="min-w-0">
+              <div className="text-white font-bold truncate">{displayName}</div>
+              <div className="text-xs text-white/70">{isCurrent ? "Active Turn" : "Waiting"}</div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="text-xs text-white/80 mr-2">Round {round}</div>
-            <button
-              onClick={openDeck}
-              className="px-3 py-1 bg-white/10 hover:bg-white/20 text-white rounded-md text-sm flex items-center gap-2"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7h18M3 12h18M3 17h18" /></svg>
-              Deck
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {isOwner && (
+              <button
+                onClick={openDeck}
+                className="px-3 py-1 bg-white/10 hover:bg-white/20 text-white rounded-md text-sm flex items-center gap-2"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7h18M3 12h18M3 17h18" /></svg>
+                Deck
+              </button>
+            )}
           </div>
         </div>
 
         <div className="mt-3 w-full bg-gradient-to-b from-black/40 to-white/2 p-3 rounded-xl border border-white/5 shadow-inner">
+          {/* Remaining team status dots (no spoilers for opponent bench) */}
+          <div className="flex items-center justify-between mb-3 px-1">
+            <span className="text-xs text-white/60">Team Status</span>
+            <div className="flex items-center gap-1.5">
+              {fullDeck.map((c) => {
+                const alive = (c.currentStats?.hp ?? 0) > 0;
+                return (
+                  <span
+                    key={getUniqueKey(`${playerLabel}-dot`, c.deckid)}
+                    title={isOwner ? c.character.name : alive ? "Active/Ready" : "Fainted"}
+                    className={`w-3 h-3 rounded-full border ${alive ? "bg-emerald-400 border-emerald-200/40" : "bg-red-500/40 border-red-400/30"}`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex gap-3 justify-center">
             {active.length === 0 ? (
               <div className="text-white/60">No active characters</div>
@@ -1049,15 +1173,15 @@ useEffect(() => {
               active.map((card: any) => (
                 <div key={getUniqueKey(`${playerLabel}-active`, card.deckid)} className="w-36">
                   <div className={`relative rounded-lg overflow-hidden p-1 bg-black/20 border ${glowingCards.moveMaker === card.deckid ? "ring-4 ring-yellow-400/30" : "ring-1 ring-black/50"}`}>
-                    <img src={card.character.image} alt={card.character.name} className="w-full h-28 object-cover rounded-md" />
+                    <img src={card.character.image} alt={card.character.name} className="w-full h-24 object-cover rounded-md" />
                     <div className="mt-2">
-                      <div className="text-sm text-white font-semibold truncate">{card.character.name}</div>
+                      <div className="text-xs text-white font-semibold truncate">{card.character.name}</div>
                       <div className="mt-1 flex items-center justify-between">
-                        <div className="text-xs text-white/70">HP</div>
-                        <div className="text-sm text-white font-bold">{Math.max(0, card.currentStats.hp)}</div>
+                        <div className="text-[11px] text-white/70">HP</div>
+                        <div className="text-xs text-white font-bold">{Math.max(0, card.currentStats.hp)}</div>
                       </div>
-                      <div className="w-full h-2 bg-white/10 rounded-full mt-2">
-                        <div className="h-2 rounded-full bg-gradient-to-r from-green-400 to-emerald-500" style={{ width: `${Math.max(0, (card.currentStats.hp / (card.maxHP || 100)) * 100)}%` }} />
+                      <div className="w-full h-1.5 bg-white/10 rounded-full mt-1.5">
+                        <div className="h-1.5 rounded-full bg-gradient-to-r from-green-400 to-emerald-500" style={{ width: `${Math.max(0, (card.currentStats.hp / (card.maxHP || 100)) * 100)}%` }} />
                       </div>
                     </div>
                   </div>
@@ -1066,14 +1190,17 @@ useEffect(() => {
             )}
           </div>
 
-          {benched.length > 0 && (
-            <div className="mt-3 flex gap-2 overflow-x-auto py-2">
-              {benched.map((b: any, i: number) => (
-                <div key={getUniqueKey(`${playerLabel}-bench`, b.deckid)} className="w-20 flex-shrink-0 text-center">
-                  <img src={b.character.image} alt={b.character.name} className="w-16 h-16 rounded-md object-cover border border-white/5" />
-                  <div className="text-xs text-white/70 mt-1 truncate">{b.character.name}</div>
-                </div>
-              ))}
+          {isOwner && benched.length > 0 && (
+            <div className="mt-3 pt-2 border-t border-white/5">
+              <div className="text-[11px] text-white/50 mb-1.5">Your Bench</div>
+              <div className="flex gap-2 overflow-x-auto py-1">
+                {benched.map((b: any) => (
+                  <div key={getUniqueKey(`${playerLabel}-bench`, b.deckid)} className="w-16 flex-shrink-0 text-center">
+                    <img src={b.character.image} alt={b.character.name} className="w-14 h-14 mx-auto rounded-md object-cover border border-white/10" />
+                    <div className="text-[11px] text-white/70 mt-1 truncate">{b.character.name}</div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -1107,7 +1234,7 @@ useEffect(() => {
         <div className="flex items-center gap-3">
           <div className="text-sm text-white/80 mr-2">Turn</div>
           <div className="px-3 py-2 bg-gradient-to-r from-black/50 to-white/2 rounded-lg border border-white/5">
-            <div className="text-sm text-white font-semibold">{turn}</div>
+            <div className="text-sm text-white font-semibold">{processingMoves ? "Resolving..." : "Simultaneous"}</div>
             <div className="text-xs text-white/50">Round {round}</div>
           </div>
 
@@ -1126,7 +1253,7 @@ useEffect(() => {
       <main className="w-full max-w-6xl mx-auto grid grid-cols-12 gap-6">
         {/* Left - Player 2 panel (top-left) */}
         <div className="col-span-3 flex flex-col items-center gap-4">
-          {renderPlayerPanel("Player 2", player2Active, player2Benched, () => setPlayer2DeckOpen(true))}
+          {renderPlayerPanel(topPlayer, topCards, [], topPlayer === "Player 1" ? player1Deck : player2Deck, false, () => {})}
         </div>
 
         {/* Center - Battlefield */}
@@ -1177,10 +1304,17 @@ useEffect(() => {
                           currentHP={card.currentStats.hp}
                           maxHP={card.maxHP}
                           currentStats={card.currentStats}
+                          statStages={(card as any).statStages}
+                          moveCooldowns={(card as any).moveCooldowns}
                           selectedMoves={card.character.selectedMoves}
                           onMoveSelect={(move) => handleMoveSelect(card.deckid, bottomPlayer, card.character, card.currentStats.hp, move)}
-                          selectedMove={selectedMoves.find((m) => m.player === bottomPlayer && m.deckid === card.deckid)?.move}
-                          disabled={turn !== bottomPlayer || (bottomPlayer == "Player 1" ? faintedPlayer1[card.deckid] : faintedPlayer2[card.deckid])}
+                          selectedMove={selectedMoves.find((m) => m.player === bottomPlayer && m.deckid === card.deckid && m.actionType !== "swap")?.move}
+                          pendingSwitch={(() => {
+                            const sw = selectedMoves.find((m) => m.player === bottomPlayer && m.deckid === card.deckid && m.actionType === "swap");
+                            return sw?.swapTarget ? { benchCharacterName: sw.swapTarget.benchCharacterName } : null;
+                          })()}
+                          onUndoSwitch={() => setSelectedMoves((prev) => prev.filter((m) => !(m.player === bottomPlayer && m.deckid === card.deckid && m.actionType === "swap")))}
+                          disabled={hasConfirmedThisRound || processingMoves}
                           isGlowing={glowingCards.moveMaker === card.deckid}
                           isTargetGlowing={glowingCards.targets.includes(card.deckid)}
                         />
@@ -1191,21 +1325,28 @@ useEffect(() => {
               </div>
             </div>
 
-            {canConfirm && !processingMoves && <div className="mt-5 flex items-center justify-between">
-
-              {(
-                <button onClick={handleConfirm} className="px-5 py-2 bg-gradient-to-r from-emerald-500 to-lime-400 text-black font-semibold rounded-lg shadow hover:scale-105 transition transform">
-                  Confirm Moves
-                </button>
-              )}
-              <div className="text-xs text-white/60">Selected: <span className="text-white font-semibold ml-1">{selectedMoves.length}</span></div>
-            </div>}
+            {!processingMoves && (
+              <div className="mt-5 flex items-center justify-center">
+                {hasConfirmedThisRound ? (
+                  <div className="px-6 py-2.5 rounded-xl bg-white/5 border border-white/15 text-white/75 text-sm font-medium backdrop-blur-sm">
+                    Waiting for opponent...
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleConfirm}
+                    className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white font-bold text-sm tracking-wide uppercase shadow-[0_0_20px_rgba(139,92,246,0.5)] hover:scale-105 hover:shadow-[0_0_26px_rgba(139,92,246,0.75)] active:scale-95 transition"
+                  >
+                    Confirm Moves
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right - Player 1 panel */}
         <div className="col-span-3 flex flex-col items-center gap-4">
-          {renderPlayerPanel("Player 1", player1Active, player1Benched, () => setPlayer1DeckOpen(true))}
+          {renderPlayerPanel(bottomPlayer, bottomCards, bottomPlayer === "Player 1" ? player1Benched : player2Benched, bottomPlayer === "Player 1" ? player1Deck : player2Deck, true, () => bottomPlayer === "Player 1" ? setPlayer1DeckOpen(true) : setPlayer2DeckOpen(true))}
         </div>
       </main>
 

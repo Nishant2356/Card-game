@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { getLocalCharacters } from "@/lib/localDb";
 
 export async function GET(req: Request) {
   try {
@@ -9,33 +7,21 @@ export async function GET(req: Request) {
     const names = searchParams.get("names");
 
     if (!names) {
-      return NextResponse.json(
-        { error: "No names provided" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "No names provided" }, { status: 400 });
     }
 
     const namesArray = names.split(",").map((n) => n.trim());
-
-    const characters = await prisma.character.findMany({
-      where: {
-        name: { in: namesArray },
-      },
-    });
+    const characters = getLocalCharacters().filter((c: any) =>
+      namesArray.includes(c.name)
+    );
 
     if (characters.length === 0) {
-      return NextResponse.json(
-        { error: "No characters found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "No characters found" }, { status: 404 });
     }
 
     return NextResponse.json(characters);
   } catch (err) {
     console.error("Error fetching characters:", err);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
