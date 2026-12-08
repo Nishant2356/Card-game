@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
-import { Button } from "@/components/ui/button"; // Replace with your own button if not using shadcn
+import { Button } from "@/components/ui/button";
 import { Trophy } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
 // Load react-confetti only on the client
 const Confetti = dynamic(() => import("react-confetti"), { ssr: false });
 
-const WinnerPage = ({ winnerName = "You" }) => {
+function WinnerContent() {
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [isMounted, setIsMounted] = useState(false);
 
   const searchParams = useSearchParams();
-  const winner = searchParams.get("winner");
+  const winner = searchParams.get("winner") ?? "You";
 
   // Only set window size after component mounts (avoids SSR mismatch)
   useEffect(() => {
@@ -94,6 +94,12 @@ const WinnerPage = ({ winnerName = "You" }) => {
       </motion.div>
     </div>
   );
-};
+}
 
-export default WinnerPage;
+export default function WinnerPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-purple-900" />}>
+      <WinnerContent />
+    </Suspense>
+  );
+}
