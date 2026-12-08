@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import CharacterCard from "@/components/CharacterCard/page";
+import CharacterDetailsView from "@/components/modals/CharacterDetailsView";
 import { Plus, X } from "lucide-react";
 
 type Move = { name: string; type: string; power?: number; description?: string };
@@ -11,6 +12,8 @@ type Move = { name: string; type: string; power?: number; description?: string }
 export default function CharacterSelectionModal({ open, onClose, onConfirm, player }: any) {
   const [selected, setSelected] = useState<any[]>([]);
   const [characters, setCharacters] = useState<any[]>([]);
+  const [inspectingCharId, setInspectingCharId] = useState<number | null>(null);
+  const [customMovesByCharId, setCustomMovesByCharId] = useState<Record<number, Move[]>>({});
 
   useEffect(() => {
     if (open) {
@@ -28,6 +31,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
       } else if (prev.length < 4) {
         const char = characters.find((c) => c.id === id);
         if (!char) return prev;
+        const moves = customMovesByCharId[id] ?? char.movePool.slice(0, 4);
         return [
           ...prev,
           {
@@ -35,7 +39,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
             name: char.name,
             image: char.image,
             universe: char.universe,
-            moves: char.movePool.slice(0, 4),
+            moves,
           },
         ];
       }
@@ -46,6 +50,14 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
   const handleSelectionChange = (id: number, moves: Move[]) => {
     setSelected((prev) => prev.map((c) => (c.id === id ? { ...c, moves } : c)));
   };
+
+  const handleSaveLoadout = (id: number, moves: Move[]) => {
+    setCustomMovesByCharId((prev) => ({ ...prev, [id]: moves }));
+    setSelected((prev) => prev.map((c) => (c.id === id ? { ...c, moves } : c)));
+  };
+
+  const inspectingChar =
+    inspectingCharId !== null ? characters.find((c) => c.id === inspectingCharId) : null;
 
   const handleConfirm = () => {
     if (selected.length !== 4) return;
@@ -59,6 +71,18 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
       <DialogContent
         className="!w-[95vw] !max-w-[1250px] max-h-[92vh] flex flex-col bg-gradient-to-b from-[#0b1026] via-[#090d1f] to-black border border-white/10 shadow-2xl rounded-3xl p-6 overflow-hidden"
       >
+        {inspectingChar ? (
+          <CharacterDetailsView
+            character={inspectingChar}
+            initialMoves={
+              customMovesByCharId[inspectingChar.id] ??
+              inspectingChar.movePool.slice(0, 4)
+            }
+            onBack={() => setInspectingCharId(null)}
+            onSaveLoadout={handleSaveLoadout}
+          />
+        ) : (
+        <>
         <DialogHeader className="shrink-0">
           <DialogTitle className="text-2xl sm:text-3xl font-extrabold text-center text-white tracking-tight">
             Select Your Champions, <span className="text-indigo-400">{player}</span>
@@ -78,7 +102,9 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
                 character={char}
                 selected={idx !== -1}
                 selectionOrder={idx !== -1 ? idx + 1 : undefined}
+                equippedMoves={customMovesByCharId[char.id]}
                 onSelect={toggleSelect}
+                onInspect={(id) => setInspectingCharId(id)}
                 onSelectionChange={(id, data) => handleSelectionChange(id, data.moves)}
               />
             );
@@ -142,6 +168,8 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
             Confirm Team
           </Button>
         </div>
+        </>
+        )}
       </DialogContent>
     </Dialog>
   );

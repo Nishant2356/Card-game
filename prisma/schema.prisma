@@ -36,6 +36,7 @@ model Move {
   affectedStats      Json       // e.g., [{ "stat": "attack", "stage": -1 }]
   affectedStats2     Json       // Party member stat changes (requires role "supportpartymember")
   selfeffects        Json      @default("[]") // Self stat changes (requires role "selfsupport")
+  durationeffects    Json      @default("[]") // Per-turn duration effects (requires role "durationeffect")
 
   // Engine v2 Classification (additive defaults — preserves all existing DB rows)
   element            String    @default("normal")

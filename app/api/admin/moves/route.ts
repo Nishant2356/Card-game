@@ -33,6 +33,7 @@ export async function POST(req: Request) {
       affectedStats: Array.isArray(body.affectedStats) ? body.affectedStats : [],
       affectedStats2: Array.isArray(body.affectedStats2) ? body.affectedStats2 : [],
       selfeffects: Array.isArray(body.selfeffects) ? body.selfeffects : [],
+      durationeffects: Array.isArray(body.durationeffects) ? body.durationeffects : [],
       element: body.element || "normal",
       category,
       priority: Number(body.priority ?? 0),

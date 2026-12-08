@@ -16,6 +16,7 @@ const MOVE_ROLES = [
   "supportpartymember",
   "selfheal",
   "healpartymember",
+  "durationeffect",
 ];
 const MOVE_EFFECT_TAGS = ["buff", "debuff"];
 const TARGET_TYPES_LEGACY = ["single", "double", "select", "all", "self"];
@@ -52,6 +53,7 @@ export default function AdminEntryPage() {
   const [affectedStats, setAffectedStats] = useState<StatStageRow[]>([]);
   const [affectedStats2, setAffectedStats2] = useState<StatStageRow[]>([]);
   const [selfeffects, setSelfeffects] = useState<StatStageRow[]>([]);
+  const [durationeffects, setDurationeffects] = useState<{ type: string; amount: number; mode: "damage" | "heal" }[]>([]);
 
   const [element, setElement] = useState("normal");
   const [category, setCategory] = useState("DAMAGE");
@@ -148,6 +150,7 @@ export default function AdminEntryPage() {
           affectedStats,
           affectedStats2,
           selfeffects,
+          durationeffects,
           element,
           category,
           priority,
@@ -178,6 +181,7 @@ export default function AdminEntryPage() {
         setAffectedStats([]);
         setAffectedStats2([]);
         setSelfeffects([]);
+        setDurationeffects([]);
         setMoveEffects([]);
         setExceptionHandler("");
         setMoveSound("");
@@ -454,6 +458,72 @@ export default function AdminEntryPage() {
                     {renderStatStageBuilder("affectedStats (role: support)", affectedStats, setAffectedStats)}
                     {renderStatStageBuilder("affectedStats2 (role: supportpartymember)", affectedStats2, setAffectedStats2)}
                     {renderStatStageBuilder("selfeffects (role: selfsupport)", selfeffects, setSelfeffects)}
+                  </div>
+
+                  {/* durationeffects (role: durationeffect) */}
+                  <div className="border border-white/10 rounded-xl p-4 bg-black/30 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">durationeffects (role: durationeffect, ticks each turn for duration)</span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setDurationeffects((prev) => [...prev, { type: "hpeffect", amount: 10, mode: "damage" }])}
+                        className="bg-cyan-600 hover:bg-cyan-500"
+                      >
+                        + Add Duration Effect
+                      </Button>
+                    </div>
+                    {durationeffects.length === 0 && (
+                      <p className="text-xs text-white/50">No per-turn duration effects added.</p>
+                    )}
+                    {durationeffects.map((de, idx) => (
+                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end bg-white/5 p-2.5 rounded-lg">
+                        <div>
+                          <label className="text-[11px] text-white/60">type</label>
+                          <select
+                            value={de.type}
+                            onChange={(e) =>
+                              setDurationeffects((prev) => prev.map((x, i) => (i === idx ? { ...x, type: e.target.value } : x)))
+                            }
+                            className={selectClass}
+                          >
+                            <option value="hpeffect">hpeffect</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-white/60">amount (% maxHP)</label>
+                          <Input
+                            type="number"
+                            value={de.amount}
+                            onChange={(e) =>
+                              setDurationeffects((prev) => prev.map((x, i) => (i === idx ? { ...x, amount: Number(e.target.value) } : x)))
+                            }
+                            className={inputClass}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-white/60">mode</label>
+                          <select
+                            value={de.mode}
+                            onChange={(e) =>
+                              setDurationeffects((prev) => prev.map((x, i) => (i === idx ? { ...x, mode: e.target.value as "damage" | "heal" } : x)))
+                            }
+                            className={selectClass}
+                          >
+                            <option value="damage">damage (-HP)</option>
+                            <option value="heal">heal (+HP)</option>
+                          </select>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setDurationeffects((prev) => prev.filter((_, i) => i !== idx))}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    ))}
                   </div>
 
                   {/* moveEffects (v2 chance-based secondary effects) */}

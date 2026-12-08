@@ -24,17 +24,22 @@ export default function CharacterCard({
   character,
   selected,
   selectionOrder,
+  equippedMoves,
   onSelect,
+  onInspect,
   onSelectionChange,
 }: {
   character: Character;
   selected: boolean;
   selectionOrder?: number;
+  equippedMoves?: Move[];
   onSelect: (id: number) => void;
+  onInspect?: (id: number) => void;
   onSelectionChange: (id: number, data: { name: string; moves: Move[] }) => void;
 }) {
   const [flipped, setFlipped] = useState(false);
-  const [selectedMoves, setSelectedMoves] = useState<Move[]>(character.movePool.slice(0, 4));
+  const [localMoves, setLocalMoves] = useState<Move[]>(character.movePool.slice(0, 4));
+  const selectedMoves = equippedMoves && equippedMoves.length > 0 ? equippedMoves : localMoves;
   const [moveModalOpen, setMoveModalOpen] = useState(false);
   const [moveIndexToEdit, setMoveIndexToEdit] = useState<number | null>(null);
 
@@ -55,7 +60,7 @@ export default function CharacterCard({
     if (moveIndexToEdit !== null) {
       const updated = [...selectedMoves];
       updated[moveIndexToEdit] = newMove;
-      setSelectedMoves(updated);
+      setLocalMoves(updated);
       if (selected) {
         onSelectionChange(character.id, { name: character.name, moves: updated });
       }
@@ -86,7 +91,7 @@ export default function CharacterCard({
   return (
     <TooltipProvider>
       <div
-        className="relative select-none"
+        className="relative select-none transition-all duration-300 ease-out hover:-translate-y-1.5 hover:scale-[1.03]"
         style={{ perspective: "1000px", width: "195px", height: "295px" }}
       >
         <div
@@ -115,15 +120,30 @@ export default function CharacterCard({
               className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-300 hover:scale-105"
             />
 
-            {/* Top-left Flip Button */}
-            <button
-              type="button"
-              onClick={handleFlip}
-              title="Flip to view abilities & moves"
-              className="absolute top-2.5 left-2.5 z-20 w-7 h-7 rounded-full bg-black/60 hover:bg-black/85 border border-white/25 text-white flex items-center justify-center backdrop-blur-sm transition"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-            </button>
+            {/* Top-left Flip & Details (!) Buttons */}
+            <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleFlip}
+                title="Flip to view abilities & moves"
+                className="w-7 h-7 rounded-full bg-black/60 hover:bg-black/85 border border-white/25 text-white flex items-center justify-center backdrop-blur-sm transition"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
+              {onInspect && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onInspect(character.id);
+                  }}
+                  title="Character details & loadout"
+                  className="w-7 h-7 rounded-full bg-black/65 hover:bg-amber-500 border border-amber-400/50 text-amber-300 hover:text-black font-black text-xs flex items-center justify-center backdrop-blur-sm transition"
+                >
+                  !
+                </button>
+              )}
+            </div>
 
             {/* Top-right Sequence Number Badge (1, 2, 3, 4) when selected */}
             {selected && selectionOrder !== undefined && (

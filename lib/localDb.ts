@@ -94,6 +94,7 @@ export function getLocalMoves() {
       affectedStats: m.affectedStats as { stat: string; stage?: number; amount?: number }[],
       affectedStats2: m.affectedStats2 as { stat: string; stage?: number; amount?: number }[],
       selfeffects: (m.selfeffects ?? []) as { stat: string; stage?: number; amount?: number }[],
+      durationeffects: (m.durationeffects ?? []) as any[],
       effects:
         Array.isArray(moveEffects) && moveEffects.length > 0
           ? moveEffects

@@ -1,6 +1,63 @@
 {
   "characters": [
     {
+      "id": 1000,
+      "name": "Sukuna",
+      "title": "King of Curses",
+      "universe": "Jujutsu Kaisen",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTQwU5RAlUacSXjQfRSRSCDORe-0cjkYD6w_H9sFgZ-ea7E2LqkAPIN1zI&s=10",
+      "description": "King of Curses strongest sorcerer in history",
+      "stats": {
+        "hp": 98,
+        "speed": 96,
+        "attack": 90,
+        "defense": 97
+      },
+      "movePool": [
+        {
+          "name": "Dismantle",
+          "type": "Physical",
+          "power": 70,
+          "accuracy": 100,
+          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+        },
+        {
+          "name": "Cleave",
+          "type": "Special",
+          "power": 70,
+          "accuracy": 100,
+          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+        },
+        {
+          "name": "Fuga",
+          "type": "Physical",
+          "power": 110,
+          "accuracy": 90,
+          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+        },
+        {
+          "name": "Malevonent Shrine",
+          "type": "Special",
+          "power": 0,
+          "accuracy": 100,
+          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+        }
+      ],
+      "abilities": [
+        {
+          "id": "intimidate",
+          "name": "Intimidate",
+          "description": ""
+        }
+      ],
+      "theme": {
+        "glowColor": "rgba(220, 38, 38, 0.75)",
+        "borderColor": "#dc2626",
+        "primaryColor": "#ef4444",
+        "secondaryColor": "#450a0a"
+      }
+    },
+    {
       "id": 2,
       "name": "Akaza",
       "title": "Upper Demon 3",
@@ -49,6 +106,7 @@
           "accuracy": 100,
           "description": "Muzan lashes out with whip-like appendages made from his flesh, dealing heavy damage and reducing the target's defenses."
         }
+        
       ],
       "abilities": [
         {
@@ -564,6 +622,150 @@
       "cooldown": 0
     },
     {
+      "id": "4000",
+      "name": "Dismantle",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "power": 70,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "physical",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        "1000",
+        "Sukuna"
+      ],
+      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "createdAt": "2025-08-06T14:10:31.083Z",
+      "updatedAt": "2025-08-06T14:10:31.083Z",
+      "cooldown": 0
+    },
+    {
+      "id": "4001",
+      "name": "Cleave",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "power": 70,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        "1000",
+        "Sukuna"
+      ],
+      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "createdAt": "2025-08-06T14:10:31.083Z",
+      "updatedAt": "2025-08-06T14:10:31.083Z",
+      "cooldown": 0
+    },
+    {
+      "id": "4002",
+      "name": "Fuga",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "power": 120,
+      "accuracy": 90,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "physical",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        "1000",
+        "Sukuna"
+      ],
+      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "createdAt": "2025-08-06T14:10:31.083Z",
+      "updatedAt": "2025-08-06T14:10:31.083Z",
+      "cooldown": 0
+    },
+    {
+      "id": "2003",
+      "name": "Malevonent Shrine",
+      "categories": [
+        "domain"
+      ],
+      "roles": [
+        "durationeffect"
+      ],
+      "effects": [
+        "debuff"
+      ],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "durationeffects": [
+        {
+          "type": "hpeffect",
+          "amount": 10,
+          "mode": "damage"
+        }
+      ],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "double"
+      ],
+      "duration": 3,
+      "moveType": "physical",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        "1000",
+        "Sukuna"
+      ],
+      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "createdAt": "2025-08-06T14:10:31.083Z",
+      "updatedAt": "2025-08-06T14:10:31.083Z",
+      "cooldown": 3
+    },
+
+
+
+    {
       "id": "3000",
       "name": "Absorption",
       "categories": [
@@ -943,7 +1145,7 @@
       "id": "cmdzm57nk0003di0s2cdp5hnr",
       "name": "Infinite Void",
       "categories": [
-        "target"
+        "domain"
       ],
       "roles": [
         "support",

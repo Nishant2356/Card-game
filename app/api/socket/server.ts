@@ -129,10 +129,14 @@ io.on("connection", (socket: Socket) => {
     socket.to(roomId).emit("gameNotification", { type, message, originId, ...meta });
   });
 
-  // Legacy/initial state sync (team initialization & Player 1 turn handoff)
+  // Legacy/initial state sync (team initialization — preserves server-authoritative slotDurationEffects)
   socket.on("syncGameState", ({ roomId, gameState }: { roomId: string; gameState: GameState }) => {
     if (rooms[roomId]) {
-      rooms[roomId].state = gameState;
+      const prevSlotEffects = rooms[roomId].state.slotDurationEffects;
+      rooms[roomId].state = {
+        ...gameState,
+        slotDurationEffects: prevSlotEffects ?? gameState.slotDurationEffects ?? {},
+      };
     }
     socket.to(roomId).emit("updateGameState", gameState);
   });

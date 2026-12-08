@@ -12,6 +12,7 @@
 // =============================================================================
 
 import {
+  ActiveDurationEffect,
   BattleCard,
   BattleLogEntry,
   Deck,
@@ -77,6 +78,9 @@ export function ensureBattleCard(card: Deck | BattleCard): BattleCard {
     hasFlinched: anyCard.hasFlinched ?? false,
     sleepTurns: anyCard.sleepTurns ?? 0,
     moveCooldowns: anyCard.moveCooldowns ? { ...anyCard.moveCooldowns } : {},
+    activeDurationEffects: Array.isArray(anyCard.activeDurationEffects)
+      ? anyCard.activeDurationEffects.map((e: any) => ({ ...e }))
+      : [],
   };
 
   battleCard.currentStats = recalcCurrentStats(battleCard);
@@ -324,11 +328,18 @@ export function triggerBattleStartSwitchIns(
     log.push(...triggerSwitchInForCard(card, p1Deck, p2Deck));
   }
 
+  const p1Faint = buildFaintMap(p1Deck);
+  const p2Faint = buildFaintMap(p2Deck);
+
   return {
     newState: {
       ...currentState,
       player1Deck: p1Deck as unknown as Deck[],
       player2Deck: p2Deck as unknown as Deck[],
+      faintedPlayer1: p1Faint.map,
+      faintedPlayer2: p2Faint.map,
+      activePlayer1Count: p1Faint.activeCount,
+      activePlayer2Count: p2Faint.activeCount,
       log,
     },
     log,
@@ -366,6 +377,12 @@ export function processTurn(
   const p1Deck: BattleCard[] = currentState.player1Deck.map(ensureBattleCard);
   const p2Deck: BattleCard[] = currentState.player2Deck.map(ensureBattleCard);
   const allCards = [...p1Deck, ...p2Deck];
+  const slotDurationEffects: Record<string, ActiveDurationEffect[]> = {};
+  if (currentState.slotDurationEffects) {
+    for (const [k, list] of Object.entries(currentState.slotDurationEffects)) {
+      slotDurationEffects[k] = list.map((e) => ({ ...e }));
+    }
+  }
 
   const sortedMoves = sortMovesByPriorityAndSpeed(selectedMoves, allCards);
   const usedMovesForCooldown: { card: BattleCard; moveName: string; cooldown: number }[] = [];
@@ -620,6 +637,49 @@ export function processTurn(
         log.push(...secLogs);
       }
 
+      // Per-turn duration effects on FIELD POSITION (role: "durationeffect" + move.durationeffects)
+      if (
+        roles.includes("durationeffect") &&
+        Array.isArray(move.durationeffects) &&
+        move.durationeffects.length > 0
+      ) {
+        const defenderDeck = targetRef.player === "Player 1" ? p1Deck : p2Deck;
+        const slotIdx =
+          typeof targetRef.targetIndex === "number" && targetRef.targetIndex >= 0 && targetRef.targetIndex < 2
+            ? targetRef.targetIndex
+            : defenderDeck.findIndex((c) => c.deckid === defender.deckid);
+
+        if (slotIdx >= 0 && slotIdx < 2) {
+          const slotKey = `${targetRef.player}-${slotIdx}`;
+          const turns = Math.max(1, move.duration ?? 1);
+          const existing = slotDurationEffects[slotKey] ?? [];
+          let updated = [...existing];
+
+          for (const rule of move.durationeffects) {
+            const nextEffect: ActiveDurationEffect = {
+              id: `${move.name}_${rule.type}`,
+              moveName: move.name,
+              type: rule.type,
+              amount: Number(rule.amount ?? 0),
+              mode: rule.mode ?? "damage",
+              turnsRemaining: turns,
+            };
+            updated = updated.filter((e) => e.id !== nextEffect.id);
+            updated.push(nextEffect);
+          }
+          slotDurationEffects[slotKey] = updated;
+
+          log.push({
+            type: "effect",
+            message: `${move.name} engulfed ${defender.character.name}'s position for ${turns} turn${turns > 1 ? "s" : ""}!`,
+            actorDeckid: attacker.deckid,
+            targetDeckids: [defender.deckid],
+            sound: "status",
+            delay: 1050,
+          });
+        }
+      }
+
       // Faint check + ON_FAINT ability hook (Moxie)
       if (defender.currentHP <= 0) {
         log.push({
@@ -755,6 +815,80 @@ export function processTurn(
     }
   }
 
+  // Tick field-position duration effects (e.g. Blizzard / Malevonent Shrine hpeffect)
+  // Whoever currently occupies the active slot takes the effect!
+  const slotEntries: { key: string; card: BattleCard | undefined }[] = [
+    { key: "Player 1-0", card: p1Deck[0] },
+    { key: "Player 1-1", card: p1Deck[1] },
+    { key: "Player 2-0", card: p2Deck[0] },
+    { key: "Player 2-1", card: p2Deck[1] },
+  ];
+
+  for (const { key, card } of slotEntries) {
+    const effectsAtSlot = slotDurationEffects[key];
+    if (!effectsAtSlot || effectsAtSlot.length === 0) continue;
+
+    const remainingEffects: ActiveDurationEffect[] = [];
+    for (const eff of effectsAtSlot) {
+      if (card && card.currentHP > 0 && eff.type === "hpeffect") {
+        const pct = Math.abs(eff.amount);
+        const delta = Math.max(1, Math.floor((card.maxHP * pct) / 100));
+
+        if (eff.mode === "heal") {
+          card.currentHP = Math.min(card.maxHP, card.currentHP + delta);
+          card.currentStats.hp = card.currentHP;
+          log.push({
+            type: "effect",
+            message: `${card.character.name} recovered ${delta} HP from ${eff.moveName}!`,
+            targetDeckids: [card.deckid],
+            sound: "stat_up",
+            hpUpdates: [{ deckid: card.deckid, currentHP: card.currentHP }],
+            delay: 1100,
+          });
+        } else {
+          card.currentHP = Math.max(0, card.currentHP - delta);
+          card.currentStats.hp = card.currentHP;
+          log.push({
+            type: "effect",
+            message: `${card.character.name} took ${delta} damage from ${eff.moveName}!`,
+            targetDeckids: [card.deckid],
+            sound: "hit",
+            hpUpdates: [{ deckid: card.deckid, currentHP: card.currentHP }],
+            delay: 1100,
+          });
+
+          if (card.currentHP <= 0) {
+            log.push({
+              type: "faint",
+              message: `${card.character.name} fainted!`,
+              targetDeckids: [card.deckid],
+              sound: "faint",
+              delay: 1300,
+            });
+          }
+        }
+      }
+
+      const nextTurns = eff.turnsRemaining - 1;
+      if (nextTurns > 0) {
+        remainingEffects.push({ ...eff, turnsRemaining: nextTurns });
+      } else {
+        log.push({
+          type: "effect",
+          message: `${eff.moveName} wore off from that position.`,
+          ...(card ? { targetDeckids: [card.deckid] } : {}),
+          delay: 800,
+        });
+      }
+    }
+
+    if (remainingEffects.length > 0) {
+      slotDurationEffects[key] = remainingEffects;
+    } else {
+      delete slotDurationEffects[key];
+    }
+  }
+
   // ── 3. RECOMPUTE FAINT COUNTS & WINNER ─────────────────────────────────
   const p1Faint = buildFaintMap(p1Deck);
   const p2Faint = buildFaintMap(p2Deck);
@@ -788,6 +922,7 @@ export function processTurn(
     glowingCards: { moveMaker: null, targets: [] },
     processingMoves: false,
     log,
+    slotDurationEffects,
   };
 
   return { newState, log };

@@ -61,6 +61,7 @@ export default function BattlePage() {
   const [canConfirm, setCanConfirm] = useState(true);
   const [hasConfirmedThisRound, setHasConfirmedThisRound] = useState(false);
   const [confirmedPlayers, setConfirmedPlayers] = useState<{ "Player 1": boolean; "Player 2": boolean }>({ "Player 1": false, "Player 2": false });
+  const [slotDurationEffects, setSlotDurationEffects] = useState<Record<string, any[]>>({});
 
   // Helper for unique keys
   const getUniqueKey = (player: string, id: string | number) => `${player}-${id}`;
@@ -329,24 +330,22 @@ useEffect(() => {
   }, [player2Deck]);
 
   useEffect(() => {
+    const keys = Object.keys(faintedPlayer1);
+    if (keys.length === 0) return;
     let count = 0;
-    for (const deckid in faintedPlayer1) {
-      if (!Object.prototype.hasOwnProperty.call(faintedPlayer1, deckid)) continue;
-      const isFainted = Boolean(faintedPlayer1[deckid]); // true => fainted
-      if (!isFainted) count++; // not fainted => active
+    for (const deckid of keys) {
+      if (!Boolean(faintedPlayer1[deckid])) count++;
     }
-
     setActivePlayer1Count(count);
   }, [faintedPlayer1]);
 
   useEffect(() => {
+    const keys = Object.keys(faintedPlayer2);
+    if (keys.length === 0) return;
     let count = 0;
-    for (const deckid in faintedPlayer2) {
-      if (!Object.prototype.hasOwnProperty.call(faintedPlayer2, deckid)) continue;
-      const isFainted = Boolean(faintedPlayer2[deckid]); // true => fainted
-      if (!isFainted) count++; // not fainted => active
+    for (const deckid of keys) {
+      if (!Boolean(faintedPlayer2[deckid])) count++;
     }
-
     setActivePlayer2Count(count);
   }, [faintedPlayer2]);
 
@@ -903,13 +902,14 @@ useEffect(() => {
   }, [turn]);
 
   useEffect(() => {
-    console.log(teamsLoaded, opponentTeamsLoaded)
-    if (!teamsLoaded || !opponentTeamsLoaded) return;
+    if (!teamsLoaded || !opponentTeamsLoaded || processingMoves) return;
+    if (player1Deck.length === 0 || player2Deck.length === 0) return;
+    if (Object.keys(faintedPlayer1).length === 0 || Object.keys(faintedPlayer2).length === 0) return;
 
-    if (activePlayer1Count === 0 && activePlayer2Count === 0) { router.push("/winner-page") }
-    else if (activePlayer1Count === 0) { router.push(`/winner-page?winner=${playerData["Player 1"]}`); }
-    else if (activePlayer2Count === 0) { router.push(`/winner-page?winner=${playerData["Player 2"]}`) }
-  }, [activePlayer1Count, activePlayer2Count, teamsLoaded, opponentTeamsLoaded]);
+    if (activePlayer1Count === 0 && activePlayer2Count === 0) { router.push("/winner-page"); }
+    else if (activePlayer1Count === 0) { router.push(`/winner-page?winner=${playerData["Player 2"] || "Player 2"}`); }
+    else if (activePlayer2Count === 0) { router.push(`/winner-page?winner=${playerData["Player 1"] || "Player 1"}`); }
+  }, [activePlayer1Count, activePlayer2Count, teamsLoaded, opponentTeamsLoaded, processingMoves, player1Deck.length, player2Deck.length, faintedPlayer1, faintedPlayer2]);
 
 
   const handleConfirm = () => {
@@ -942,10 +942,11 @@ useEffect(() => {
     glowingCards,
     teamsLoaded,
     processingMoves,
+    slotDurationEffects,
   }), [
     player1Deck, player2Deck, faintedPlayer1, faintedPlayer2,
     activePlayer1Count, activePlayer2Count, turn, round, selectedMoves, glowingCards,
-    teamsLoaded, processingMoves
+    teamsLoaded, processingMoves, slotDurationEffects
   ]);
 
   const lastEmittedRef = useRef<string | null>(null);
@@ -968,6 +969,7 @@ useEffect(() => {
       glowingCards,
       teamsLoaded,
       processingMoves,
+      slotDurationEffects,
     };
   
     const serialized = JSON.stringify(payload);
@@ -1018,6 +1020,9 @@ useEffect(() => {
       setRound(newState.round)
       setOpponentTeamsLoaded(newState.teamsLoaded)
       setProcessingMoves(newState.processingMoves)
+      if (newState.slotDurationEffects) {
+        setSlotDurationEffects(newState.slotDurationEffects);
+      }
     };
 
     const handleGetPlayerData = (data: any[]) => {

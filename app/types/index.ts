@@ -64,6 +64,21 @@ export type EffectType =
   | "HEAL"        // e.g. Drain moves, Leech Seed tick
   | "RECOIL";     // e.g. Double-Edge: user takes 1/3 dmg dealt
 
+export type DurationEffectRule = {
+  type: "hpeffect" | string;
+  amount: number; // percentage of maxHP per turn (e.g. 10 = 10%)
+  mode?: "damage" | "heal";
+};
+
+export type ActiveDurationEffect = {
+  id: string;
+  moveName: string;
+  type: "hpeffect" | string;
+  amount: number;
+  mode?: "damage" | "heal";
+  turnsRemaining: number;
+};
+
 /**
  * A single secondary effect on a move.
  * A move can have MULTIPLE of these (each rolled independently).
@@ -155,6 +170,8 @@ export type Move = {
   affectedStats2?: { stat: string; stage?: number; stages?: number; amount?: number }[];
   /** Applies to self when `roles` includes "selfsupport". */
   selfeffects?: { stat: string; stage?: number; stages?: number; amount?: number }[];
+  /** Per-turn duration effects applied when `roles` includes "durationeffect". */
+  durationeffects?: DurationEffectRule[];
   /** @deprecated Use `target` (MoveTarget) instead. */
   targetTypes?: string[];
   /** @deprecated Use `category` and `target` instead. */
@@ -278,6 +295,7 @@ export type BattleCard = {
   hasFlinched?: boolean;     // set by FLINCH effect; cleared at start of next turn
   sleepTurns?: number;       // how many turns remaining of sleep
   moveCooldowns?: { [moveName: string]: number }; // remaining cooldown turns per move
+  activeDurationEffects?: ActiveDurationEffect[]; // per-turn duration effects (e.g. Blizzard hpeffect)
 };
 
 /**
@@ -426,4 +444,7 @@ export type GameState = {
 
   // Battle log (populated by processTurn(), replayed by client in Step 9)
   log?: BattleLogEntry[];
+
+  // Field-position duration effects keyed by "${player}-${slotIndex}" (e.g. "Player 2-0")
+  slotDurationEffects?: Record<string, ActiveDurationEffect[]>;
 };
