@@ -554,7 +554,6 @@ export function processTurn(
             delay: 900,
           });
         }
-        console.log("defender", defender)
         if (move.contact && hasCardAbility(defender, "limitless")) {
         
           log.push({

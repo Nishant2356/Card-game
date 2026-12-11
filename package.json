@@ -8,8 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "start-socket": "ts-node app/api/socket/server.ts",
-    "dev-socket": "nodemon app/api/socket/server.ts"
+    "start-socket": "tsx socket-server/server.ts",
+    "dev-socket": "tsx watch socket-server/server.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.13.0",

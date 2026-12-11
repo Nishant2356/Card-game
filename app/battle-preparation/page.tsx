@@ -46,8 +46,8 @@ export default function BattlePreparation() {
       setTeams(incomingTeams);
     };
 
-    const handleGoToBattle = () => {
-      localStorage.setItem("battleTeams", JSON.stringify(teams));
+    const handleGoToBattle = (confirmedTeams: any[]) => {
+      localStorage.setItem("battleTeams", JSON.stringify(confirmedTeams));
       router.push("/battle-page");
     };
 
@@ -55,25 +55,20 @@ export default function BattlePreparation() {
     socket.on("teamSelected", handleTeamSelected);
     socket.on("goToBattle", handleGoToBattle);
 
+    socket.emit("getTeams", myRoomId);
     return () => {
       socket.off("playerJoined", handlePlayerJoined);
       socket.off("teamSelected", handleTeamSelected);
       socket.off("goToBattle", handleGoToBattle);
     };
-  }, [socket, teams, router, setPlayerMap]);
+  }, [socket, myRoomId, router, setPlayerMap]);
 
   const handleOpenModal = () => {
     setOpenModal(true);
   };
 
   const handleConfirmSelection = (player: string, characters: any[]) => {
-    const updatedTeams = [
-      ...teams.filter((t) => t.player !== player),
-      { player, characters },
-    ];
-
-    setTeams(updatedTeams);
-    socket?.emit("teamSelected", { teams: updatedTeams, roomId: myRoomId });
+    socket?.emit("teamSelected", { characters, roomId: myRoomId });
     setOpenModal(false);
   };
 

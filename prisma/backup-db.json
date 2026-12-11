@@ -165,6 +165,13 @@
           "power": 0,
           "accuracy": 80,
           "description": "Traps enemies in Unlimited Void, overwhelming their senses."
+        },
+        {
+          "name": "loda Void",
+          "type": "support",
+          "power": 0,
+          "accuracy": 80,
+          "description": "Traps enemies in Unlimited Void, overwhelming their senses."
         }
       ],
       "abilities": [

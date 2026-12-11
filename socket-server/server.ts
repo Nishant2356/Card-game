@@ -1,12 +1,10 @@
 import { Server, Socket } from "socket.io";
 import express from "express";
 import { createServer } from "node:http";
-import { GameState, PlayerType, SelectedMove } from "./src/types";
+import { BattleLogEntry, Character, GameState, PlayerType, SelectedMove } from "./src/types";
 import {
-  ensureBattleCard,
   processTurn,
   triggerBattleStartSwitchIns,
-  triggerSwitchInForCard,
 } from "./src/battleEngine/engine";
 
 interface Player {
@@ -18,8 +16,14 @@ interface Player {
 interface Room {
   players: Player[];
   roomPlayers: PlayerType[];
+  teams: { player: PlayerType; characters: Character[] }[];
   state: GameState;
-  initialSwitchInDone?: boolean;
+  playback?: {
+    before: GameState;
+    log: BattleLogEntry[];
+    startsAt: number;
+    endsAt: number;
+  };
   pendingMoves: Partial<Record<PlayerType, SelectedMove[]>>;
 }
 
@@ -36,14 +40,20 @@ const allowedOrigins = process.env.CLIENT_ORIGIN
   : ["http://localhost:3000"];
 
 const server = createServer(app);
+const recoveryWindow = 120_000;
 const io = new Server(server, {
+  connectionStateRecovery: { maxDisconnectionDuration: recoveryWindow },
   cors: {
     origin: allowedOrigins,
     methods: ["GET", "POST"],
   },
 });
 
+const pendingReleases = new Map<string, NodeJS.Timeout>();
+
 io.on("connection", (socket: Socket) => {
+  clearTimeout(pendingReleases.get(socket.id));
+  pendingReleases.delete(socket.id);
   console.log("A user connected:", socket.id);
 
   socket.on("createRoom", ({ roomId, playerName }: { roomId: string; playerName: string }) => {
@@ -55,6 +65,7 @@ io.on("connection", (socket: Socket) => {
     rooms[roomId] = {
       players: [],
       roomPlayers: ["Player 2", "Player 1"],
+      teams: [],
       pendingMoves: {},
       state: {
         player1Deck: [],
@@ -95,15 +106,25 @@ io.on("connection", (socket: Socket) => {
       const assignedPlayer: PlayerType = room.roomPlayers.pop() as PlayerType;
       room.players.push({ id: socket.id, name: playerName, player: assignedPlayer });
       socket.join(roomId);
+    } else {
+      socket.emit("error", "Room is full");
+      return;
     }
-
-    socket.join(roomId);
     io.to(roomId).emit("playerJoined", { players: room.players });
     console.log(`${playerName} joined ${roomId}`);
   });
 
-  socket.on("teamSelected", ({ teams, roomId }) => {
-    io.to(roomId).emit("teamSelected", teams);
+  socket.on("getTeams", (roomId: string) => {
+    const room = rooms[roomId];
+    if (room?.players.some(p => p.id === socket.id)) socket.emit("teamSelected", room.teams);
+  });
+
+  socket.on("teamSelected", ({ characters, roomId }: { characters: Character[]; roomId: string }) => {
+    const room = rooms[roomId];
+    const role = room?.players.find(p => p.id === socket.id)?.player;
+    if (!role || room.state.teamsLoaded || characters?.length !== 4) return;
+    room.teams = [...room.teams.filter(t => t.player !== role), { player: role, characters }];
+    io.to(roomId).emit("teamSelected", room.teams);
   });
 
   socket.on("goToPreparation", (roomId: string) => {
@@ -111,7 +132,9 @@ io.on("connection", (socket: Socket) => {
   });
 
   socket.on("goToBattle", (roomId) => {
-    io.to(roomId).emit("goToBattle", roomId);
+    const room = rooms[roomId];
+    if (room?.teams.length !== 2 || room.players.find(p => p.id === socket.id)?.player !== "Player 1") return;
+    io.to(roomId).emit("goToBattle", room.teams);
   });
 
   socket.on("getPlayerData", (roomId) => {
@@ -123,184 +146,101 @@ io.on("connection", (socket: Socket) => {
     socket.to(roomId).emit("gameNotification", { type, message, originId, ...meta });
   });
 
-  socket.on("syncGameState", ({ roomId, gameState }: { roomId: string; gameState: GameState }) => {
-    if (rooms[roomId]) {
-      const prevSlotEffects = rooms[roomId].state.slotDurationEffects;
-      rooms[roomId].state = {
-        ...gameState,
-        slotDurationEffects: prevSlotEffects ?? gameState.slotDurationEffects ?? {},
-      };
+  function sendState(roomId: string, room: Room, broadcast = false) {
+    const now = Date.now();
+    const packet = {
+      roomId,
+      state: room.state,
+      playback: room.playback && room.playback.endsAt > now ? room.playback : undefined,
+      confirmed: {
+        "Player 1": !!room.pendingMoves["Player 1"],
+        "Player 2": !!room.pendingMoves["Player 2"],
+      },
+      serverTime: now,
+    };
+    if (broadcast) io.to(roomId).emit("battleState", packet);
+    else socket.emit("battleState", packet);
+  }
+
+  function publish(roomId: string, room: Room, before: GameState, result: ReturnType<typeof processTurn>) {
+    const startsAt = Date.now() + 300;
+    const endsAt = startsAt + result.log.reduce((ms, event) => ms + (event.delay ?? 1100), 0);
+    room.playback = result.log.length ? { before, log: result.log, startsAt, endsAt } : undefined;
+    room.state = { ...result.newState, log: [] };
+    sendState(roomId, room, true);
+  }
+
+  socket.on("getBattleState", (roomId: string, clock?: (time: number) => void) => {
+    const room = rooms[roomId];
+    if (!room?.players.some(p => p.id === socket.id)) {
+      socket.emit("battleUnavailable", roomId);
+      return;
     }
-    socket.to(roomId).emit("updateGameState", gameState);
+    if (typeof clock === "function") clock(Date.now());
+    if (room.state.teamsLoaded) sendState(roomId, room);
   });
 
-  socket.on("battleStart", ({ roomId, snapshot }: { roomId: string; snapshot?: GameState }) => {
+  socket.on("battleStart", ({ roomId, snapshot }: { roomId: string; snapshot: GameState }) => {
     const room = rooms[roomId];
-    if (!room || room.initialSwitchInDone) return;
+    if (!room || room.players.find(p => p.id === socket.id)?.player !== "Player 1") return;
+    if (room.state.teamsLoaded) return;
+    if (!snapshot?.player1Deck?.length || !snapshot.player2Deck?.length) return;
+    const before = { ...room.state, player1Deck: snapshot.player1Deck, player2Deck: snapshot.player2Deck, teamsLoaded: true };
+    publish(roomId, room, before, triggerBattleStartSwitchIns(before));
+  });
 
-    const baseState =
-      room.state.player1Deck.length > 0 && room.state.player2Deck.length > 0
-        ? room.state
-        : snapshot;
-    if (!baseState || baseState.player1Deck.length === 0 || baseState.player2Deck.length === 0) {
+  socket.on("playerConfirmMoves", ({ roomId, round, moves }: {
+    roomId: string; round: number; moves: SelectedMove[];
+  }) => {
+    const room = rooms[roomId];
+    const role = room?.players.find(p => p.id === socket.id)?.player;
+    if (!room || !role) return;
+    if (!room.state.teamsLoaded || room.state.phase === "GAME_OVER" ||
+        round !== room.state.round || (room.playback?.endsAt ?? 0) > Date.now() ||
+        room.pendingMoves[role] || !Array.isArray(moves)) {
+      sendState(roomId, room);
       return;
     }
 
-    room.initialSwitchInDone = true;
-    const { newState, log } = triggerBattleStartSwitchIns(baseState);
-    room.state = newState;
-
-    if (log.length > 0) {
-      io.to(roomId).emit("turnResult", { newState, log });
+    const active = (role === "Player 1" ? room.state.player1Deck : room.state.player2Deck).slice(0, 2);
+    if (moves.some(move => move.player !== role || !active.some(card => card.deckid === move.deckid))) {
+      sendState(roomId, room);
+      return;
     }
+    room.pendingMoves[role] = moves;
+    const first = room.pendingMoves["Player 1"];
+    const second = room.pendingMoves["Player 2"];
+    if (!first || !second) return;
+
+    const before = room.state;
+    const result = processTurn(before, [...first, ...second]);
+    room.pendingMoves = {};
+    publish(roomId, room, before, result);
   });
 
-  socket.on(
-    "submitTurn",
-    ({
-      roomId,
-      selectedMoves,
-      snapshot,
-    }: {
-      roomId: string;
-      selectedMoves: SelectedMove[];
-      snapshot?: GameState;
-    }) => {
-      const room = rooms[roomId];
-      if (!room) return;
+  socket.on("disconnect", (reason) => {
+    const release = () => {
+      pendingReleases.delete(socket.id);
+      if (io.sockets.sockets.has(socket.id)) return;
+      console.log("User disconnected:", socket.id);
+      for (const [roomId, room] of Object.entries(rooms)) {
+        if (!room.players.some(p => p.id === socket.id)) continue;
+        room.players = room.players.filter((p) => p.id !== socket.id);
+        io.to(roomId).emit("playerLeft", { players: room.players });
 
-      const baseState =
-        room.state.player1Deck.length > 0 && room.state.player2Deck.length > 0
-          ? room.state
-          : (snapshot ?? room.state);
-
-      const { newState, log } = processTurn(baseState, selectedMoves);
-      room.state = newState;
-      io.to(roomId).emit("turnResult", { newState, log });
-    }
-  );
-
-  socket.on(
-    "playerConfirmMoves",
-    ({
-      roomId,
-      player,
-      moves,
-      snapshot,
-    }: {
-      roomId: string;
-      player: PlayerType;
-      moves: SelectedMove[];
-      snapshot?: GameState;
-    }) => {
-      const room = rooms[roomId];
-      if (!room) return;
-
-      if (
-        snapshot &&
-        (room.state.player1Deck.length === 0 || room.state.player2Deck.length === 0)
-      ) {
-        room.state = snapshot;
+        if (room.players.length === 0) {
+          delete rooms[roomId];
+          console.log(`Room ${roomId} deleted`);
+        }
       }
-
-      room.pendingMoves[player] = moves;
-
-      const p1Ready = room.pendingMoves["Player 1"] !== undefined;
-      const p2Ready = room.pendingMoves["Player 2"] !== undefined;
-
-      io.to(roomId).emit("playerConfirmedStatus", {
-        "Player 1": p1Ready,
-        "Player 2": p2Ready,
-      });
-
-      if (p1Ready && p2Ready) {
-        const combinedMoves = [
-          ...(room.pendingMoves["Player 1"] ?? []),
-          ...(room.pendingMoves["Player 2"] ?? []),
-        ];
-        room.pendingMoves = {};
-
-        io.to(roomId).emit("playerConfirmedStatus", {
-          "Player 1": false,
-          "Player 2": false,
-        });
-
-        const { newState, log } = processTurn(room.state, combinedMoves);
-        room.state = newState;
-        io.to(roomId).emit("turnResult", { newState, log });
-      }
-    }
-  );
-
-  socket.on(
-    "swapCard",
-    ({
-      roomId,
-      player,
-      activeIndex,
-      benchIndex,
-    }: {
-      roomId: string;
-      player: PlayerType;
-      activeIndex: number;
-      benchIndex: number;
-    }) => {
-      const room = rooms[roomId];
-      if (!room) return;
-
-      const p1Deck = room.state.player1Deck.map(ensureBattleCard);
-      const p2Deck = room.state.player2Deck.map(ensureBattleCard);
-      const targetDeck = player === "Player 1" ? p1Deck : p2Deck;
-
-      const active = targetDeck.slice(0, 2);
-      const benched = targetDeck.slice(2);
-      if (benched.length === 0) return;
-
-      const aIdx = Math.max(0, Math.min(activeIndex, active.length - 1));
-      const bIdx = Math.max(0, Math.min(benchIndex, benched.length - 1));
-
-      const enteringCard = benched[bIdx];
-      const leavingCard = active[aIdx];
-
-      active[aIdx] = enteringCard;
-      benched[bIdx] = leavingCard;
-
-      const updatedDeck = [...active, ...benched];
-      const nextP1Deck = player === "Player 1" ? updatedDeck : p1Deck;
-      const nextP2Deck = player === "Player 2" ? updatedDeck : p2Deck;
-
-      const log = [
-        {
-          type: "swap" as const,
-          message: `${enteringCard.character.name} swapped into battle!`,
-          actorDeckid: enteringCard.deckid,
-          delay: 700,
-        },
-        ...triggerSwitchInForCard(enteringCard, nextP1Deck, nextP2Deck),
-      ];
-
-      room.state.player1Deck = nextP1Deck as any;
-      room.state.player2Deck = nextP2Deck as any;
-      room.state.log = log;
-      io.to(roomId).emit("turnResult", { newState: room.state, log });
-    }
-  );
-
-  socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
-    for (const [roomId, room] of Object.entries(rooms)) {
-      room.players = room.players.filter((p) => p.id !== socket.id);
-      io.to(roomId).emit("playerLeft", { players: room.players });
-
-      if (room.players.length === 0) {
-        delete rooms[roomId];
-        console.log(`Room ${roomId} deleted`);
-      }
-    }
+    };
+    if (reason === "client namespace disconnect") release();
+    else pendingReleases.set(socket.id, setTimeout(release, recoveryWindow).unref());
   });
 });
 
 const PORT = Number(process.env.PORT || 3001);
 server.listen(PORT, () => {
-  console.log(`Socket.IO server running on port ${PORT}`);
+  const address = server.address();
+  if (address && typeof address === "object") console.log(`Socket.IO server running on port ${address.port}`);
 });
