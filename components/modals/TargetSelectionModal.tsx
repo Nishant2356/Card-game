@@ -42,7 +42,7 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="max-w-2xl w-full bg-gradient-to-b from-slate-900 to-black p-6 rounded-2xl border border-white/10 shadow-2xl">
+      <div className="max-w-2xl w-full bg-gradient-to-b from-neutral-900 to-black p-6 rounded-2xl border border-white/10 shadow-2xl">
         <div className="flex items-center justify-between mb-5 gap-2">
           <h3 className="text-white text-lg font-bold">
             Select{" "}
@@ -120,7 +120,7 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
             className={`px-5 py-2 rounded-xl text-sm font-bold transition ${
               isConfirmDisabled
                 ? "bg-white/10 text-white/40 cursor-not-allowed"
-                : "bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white shadow-[0_0_16px_rgba(139,92,246,0.5)] hover:scale-105"
+                : "arena-action shadow-[0_0_16px_rgba(210,72,55,0.5)] hover:scale-105"
             }`}
             disabled={isConfirmDisabled}
             onClick={handleTargetConfirm}

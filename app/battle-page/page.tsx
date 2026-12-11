@@ -1,5 +1,7 @@
 
 "use client";
+
+import { Menu, Swords } from "lucide-react";
 import { TargetDetails, SelectedMove, StatEffect, Deck, GameState, BattleLogEntry } from "../types";
 import { useState, useEffect, useRef, useMemo } from "react";
 import BattleCard from "@/components/BattleCard/page";
@@ -23,8 +25,7 @@ export default function BattlePage() {
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [player1Deck, setPlayer1Deck] = useState<Deck[]>([]);
   const [player2Deck, setPlayer2Deck] = useState<Deck[]>([]);
-  const [player1DeckOpen, setPlayer1DeckOpen] = useState(false);
-  const [player2DeckOpen, setPlayer2DeckOpen] = useState(false);
+  const [deckOpen, setDeckOpen] = useState(false);
   const [faintedPlayer1, setFaintedPlayer1] = useState<{ [key: string]: boolean }>({});
   const [faintedPlayer2, setFaintedPlayer2] = useState<{ [key: string]: boolean }>({});
   const [activePlayer1Count, setActivePlayer1Count] = useState(4);
@@ -137,9 +138,7 @@ useEffect(() => {
   useEffect(() => {
     if (!pendingSwap) return;
 
-    const isPlayer1 = pendingSwap.swapPlayer.toLowerCase().includes("player 1");
-    if (isPlayer1) setPlayer1DeckOpen(false);
-    else setPlayer2DeckOpen(false);
+    setDeckOpen(false);
 
     const t = setTimeout(() => setSwapSelectorOpen(true), 0);
     return () => clearTimeout(t);
@@ -538,12 +537,13 @@ useEffect(() => {
 
   // Swap method: opens a modal that asks which active card to swap with.
   const swapMethod = (benchIndex: number, swapPlayer: string): void => {
+    if (mapPlayer !== swapPlayer || processingMoves || hasConfirmedThisRound) return;
     setPendingSwap({ benchIndex, swapPlayer });
     setSelectedActiveIndexForSwap(null);
   };
 
   const confirmSwap = () => {
-    if (!pendingSwap || selectedActiveIndexForSwap === null) return;
+    if (!pendingSwap || selectedActiveIndexForSwap === null || pendingSwap.swapPlayer !== mapPlayer || processingMoves || hasConfirmedThisRound) return;
 
     const { benchIndex, swapPlayer } = pendingSwap;
     const isPlayer1 = swapPlayer.toLowerCase().includes("player 1");
@@ -1111,177 +1111,59 @@ useEffect(() => {
       socket.off("playerConfirmedStatus", handlePlayerConfirmedStatus);
     };
   }, [socket]);
-  
-
-  // ---------- Presentational helpers (pure, do not change state) ----------
-  const getPlayerDisplayName = (role: "Player 1" | "Player 2") =>
-    playerData?.[role] || role;
-
-  const renderPlayerPanel = (
-    playerLabel: "Player 1" | "Player 2",
-    active: Deck[],
-    benched: Deck[],
-    fullDeck: Deck[],
-    isOwner: boolean,
-    openDeck: () => void
-  ) => {
-    const isCurrent = turn === playerLabel;
-    const displayName = getPlayerDisplayName(playerLabel);
-    const borderColor = isCurrent ? "border-yellow-400" : "border-gray-700";
-    return (
-      <div className={`flex flex-col items-center w-full max-w-xs`}>
-        <div className={`w-full flex items-center justify-between bg-gradient-to-r ${isOwner ? "from-indigo-900 to-indigo-700" : "from-rose-900 to-rose-700"} p-3 rounded-xl shadow-2xl ring-1 ring-black/60 border ${borderColor}`}>
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-full bg-black/40 ring-1 ring-white/10 flex items-center justify-center shrink-0">
-              <span className="text-sm uppercase font-bold text-white/90">{displayName.slice(0, 2)}</span>
-            </div>
-            <div className="min-w-0">
-              <div className="text-white font-bold truncate">{displayName}</div>
-              <div className="text-xs text-white/70">{isCurrent ? "Active Turn" : "Waiting"}</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {isOwner && (
-              <button
-                onClick={openDeck}
-                className="px-3 py-1 bg-white/10 hover:bg-white/20 text-white rounded-md text-sm flex items-center gap-2"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7h18M3 12h18M3 17h18" /></svg>
-                Deck
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-3 w-full bg-gradient-to-b from-black/40 to-white/2 p-3 rounded-xl border border-white/5 shadow-inner">
-          {/* Remaining team status dots (no spoilers for opponent bench) */}
-          <div className="flex items-center justify-between mb-3 px-1">
-            <span className="text-xs text-white/60">Team Status</span>
-            <div className="flex items-center gap-1.5">
-              {fullDeck.map((c) => {
-                const alive = (c.currentStats?.hp ?? 0) > 0;
-                return (
-                  <span
-                    key={getUniqueKey(`${playerLabel}-dot`, c.deckid)}
-                    title={isOwner ? c.character.name : alive ? "Active/Ready" : "Fainted"}
-                    className={`w-3 h-3 rounded-full border ${alive ? "bg-emerald-400 border-emerald-200/40" : "bg-red-500/40 border-red-400/30"}`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex gap-3 justify-center">
-            {active.length === 0 ? (
-              <div className="text-white/60">No active characters</div>
-            ) : (
-              active.map((card: any) => (
-                <div key={getUniqueKey(`${playerLabel}-active`, card.deckid)} className="w-36">
-                  <div className={`relative rounded-lg overflow-hidden p-1 bg-black/20 border ${glowingCards.moveMaker === card.deckid ? "ring-4 ring-yellow-400/30" : "ring-1 ring-black/50"}`}>
-                    <img src={card.character.image} alt={card.character.name} className="w-full h-24 object-cover rounded-md" />
-                    <div className="mt-2">
-                      <div className="text-xs text-white font-semibold truncate">{card.character.name}</div>
-                      <div className="mt-1 flex items-center justify-between">
-                        <div className="text-[11px] text-white/70">HP</div>
-                        <div className="text-xs text-white font-bold">{Math.max(0, card.currentStats.hp)}</div>
-                      </div>
-                      <div className="w-full h-1.5 bg-white/10 rounded-full mt-1.5">
-                        <div className="h-1.5 rounded-full bg-gradient-to-r from-green-400 to-emerald-500" style={{ width: `${Math.max(0, (card.currentStats.hp / (card.maxHP || 100)) * 100)}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {isOwner && benched.length > 0 && (
-            <div className="mt-3 pt-2 border-t border-white/5">
-              <div className="text-[11px] text-white/50 mb-1.5">Your Bench</div>
-              <div className="flex gap-2 overflow-x-auto py-1">
-                {benched.map((b: any) => (
-                  <div key={getUniqueKey(`${playerLabel}-bench`, b.deckid)} className="w-16 flex-shrink-0 text-center">
-                    <img src={b.character.image} alt={b.character.name} className="w-14 h-14 mx-auto rounded-md object-cover border border-white/10" />
-                    <div className="text-[11px] text-white/70 mt-1 truncate">{b.character.name}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-  // ---------- end helpers ----------
 
   return (
-    <div className="min-h-screen w-full p-6 bg-gradient-to-b from-neutral-900 via-slate-900 to-black relative overflow-hidden">
-      {/* subtle decorative background shapes */}
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -left-20 -top-20 w-96 h-96 rounded-full bg-gradient-to-tr from-indigo-700/30 to-transparent blur-3xl opacity-60" />
-        <div className="absolute -right-20 -bottom-20 w-96 h-96 rounded-full bg-gradient-to-br from-rose-700/25 to-transparent blur-3xl opacity-60" />
-      </div>
-
-      {/* Top header */}
+    <div className="arena-stage combat">
       <header className="w-full max-w-6xl mx-auto mb-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-yellow-400 to-pink-500 flex items-center justify-center shadow-xl">
-              <span className="text-xl font-extrabold">⚔️</span>
-            </div>
+            <div className="arena-sign" aria-hidden="true"><Swords size={27}/></div>
             <div>
-              <h1 className="text-2xl text-white font-extrabold">Anime Clash</h1>
-              <p className="text-sm text-white/70">Multiverse Arena — pick your heroes & duel!</p>
+              <h1 className="text-2xl text-white font-extrabold">Battle arena</h1>
+              <p className="text-sm text-white/70">Select your moves and lock in your turn.</p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-sm text-white/80 mr-2">Turn</div>
+        <div className="battle-controls flex items-center gap-3">
           <div className="px-3 py-2 bg-gradient-to-r from-black/50 to-white/2 rounded-lg border border-white/5">
             <div className="text-sm text-white font-semibold">{processingMoves ? "Resolving..." : "Simultaneous"}</div>
             <div className="text-xs text-white/50">Round {round}</div>
           </div>
 
+          <button type="button" className="deck-trigger" aria-label="Open your deck" aria-haspopup="dialog" aria-expanded={deckOpen} disabled={!mapPlayer} onClick={() => setDeckOpen(true)}><Menu size={19}/><span>Deck</span></button>
           <button
             onClick={toggleMusic}
+            aria-label="Battle music" aria-pressed={isMusicPlaying}
             className="flex items-center gap-2 bg-white/5 hover:bg-white/10 px-3 py-2 rounded-lg text-white"
             title="Toggle music"
           >
             <span className="text-lg">{isMusicPlaying ? "🔊" : "🔇"}</span>
-            <span className="text-sm">{isMusicPlaying ? "Music ON" : "Music OFF"}</span>
+            <span className="music-caption text-sm">{isMusicPlaying ? "Music ON" : "Music OFF"}</span>
           </button>
         </div>
       </header>
 
       {/* Main Arena */}
-      <main className="w-full max-w-6xl mx-auto grid grid-cols-12 gap-6">
-        {/* Left - Player 2 panel (top-left) */}
-        <div className="col-span-3 flex flex-col items-center gap-4">
-          {renderPlayerPanel(topPlayer, topCards, [], topPlayer === "Player 1" ? player1Deck : player2Deck, false, () => {})}
-        </div>
-
-        {/* Center - Battlefield */}
-        <div className="col-span-6 flex flex-col items-center">
-          <div className="w-full bg-gradient-to-b from-black/60 to-white/2 p-6 rounded-2xl border border-white/5 shadow-2xl">
+      <main className="battle-board mx-auto">
+          <div className="arena-panel w-full p-6 rounded-2xl border border-white/5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <div className="text-white font-bold text-lg">Battlefield</div>
+              <div className="truncate text-white font-bold text-lg">{playerData?.[bottomPlayer] || "You"} <span className="text-red-300">vs</span> {playerData?.[topPlayer] || "Opponent"}</div>
               <div className="flex items-center gap-3">
                 <div className="text-xs text-white/60">Active Fighters</div>
                 <div className="text-sm text-white/80 px-3 py-1 rounded bg-black/30">{player1Active.length + player2Active.length}</div>
               </div>
             </div>
 
-            <div className="w-full bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-black via-slate-900 to-zinc-900 p-6 rounded-xl border border-white/3 relative overflow-hidden">
-              <div className="absolute inset-0 opacity-10 bg-[url('/images/arena-pattern.png')] bg-center bg-cover" />
-              <div className="relative z-10 flex flex-col items-center gap-6">
+            <div className="duel-field">
+              <div className="battle-formation">
                 {/* Opponent active (Player2) */}
-                <div className="flex gap-6 justify-center w-full">
+                <div className="battle-rank">
                   {topCards.length === 0 ? (
                     <div className="text-white/60">No fighters</div>
                   ) : topCards.map((card, idx) => (
                     <div key={getUniqueKey(topPlayer, card.deckid)} className={`transform transition duration-300 ${glowingCards.moveMaker === card.deckid ? "scale-105" : ""}`}>
-                      <div className="w-44">
+                      <div className="battle-slot">
                         <OpponentCard
                           character={card.character}
                           currentHP={card.currentStats.hp}
@@ -1295,15 +1177,15 @@ useEffect(() => {
                 </div>
 
                 {/* VS emblem */}
-                <div className="text-5xl text-white font-black tracking-tight drop-shadow-lg">VS</div>
+                <div className="duel-vs" aria-hidden="true">VS</div>
 
                 {/* bottom active */}
-                <div className="flex gap-6 justify-center w-full">
+                <div className="battle-rank">
                   {bottomCards.length === 0 ? (
                     <div className="text-white/60">No fighters</div>
                   ) : bottomCards.map((card, idx) => (
                     <div key={getUniqueKey(bottomPlayer, card.deckid)} className={`transform transition duration-300 ${glowingCards.moveMaker === card.deckid ? "scale-105" : ""}`}>
-                      <div className="w-44">
+                      <div className="battle-slot">
                         <BattleCard
                           character={card.character}
                           currentHP={card.currentStats.hp}
@@ -1339,7 +1221,7 @@ useEffect(() => {
                 ) : (
                   <button
                     onClick={handleConfirm}
-                    className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white font-bold text-sm tracking-wide uppercase shadow-[0_0_20px_rgba(139,92,246,0.5)] hover:scale-105 hover:shadow-[0_0_26px_rgba(139,92,246,0.75)] active:scale-95 transition"
+                    className="arena-action"
                   >
                     Confirm Moves
                   </button>
@@ -1347,17 +1229,13 @@ useEffect(() => {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Right - Player 1 panel */}
-        <div className="col-span-3 flex flex-col items-center gap-4">
-          {renderPlayerPanel(bottomPlayer, bottomCards, bottomPlayer === "Player 1" ? player1Benched : player2Benched, bottomPlayer === "Player 1" ? player1Deck : player2Deck, true, () => bottomPlayer === "Player 1" ? setPlayer1DeckOpen(true) : setPlayer2DeckOpen(true))}
-        </div>
       </main>
 
-      {/* Deck Modals (unchanged usage) */}
-      <DeckModal open={player2DeckOpen && (mapPlayer == "Player 2" ? true : false)} swapMethod={swapMethod} onOpenChange={setPlayer2DeckOpen} title="Player 2" deck={player2Benched} showSwap />
-      <DeckModal open={player1DeckOpen && (mapPlayer == "Player 1" ? true : false)} swapMethod={swapMethod} onOpenChange={setPlayer1DeckOpen} title="Player 1" deck={player1Benched} showSwap />
+      {mapPlayer && (
+        <DeckModal open={deckOpen} onOpenChange={setDeckOpen} swapMethod={swapMethod}
+          title={mapPlayer} deck={mapPlayer === "Player 1" ? player1Benched : player2Benched}
+          showSwap={!hasConfirmedThisRound && !processingMoves} />
+      )}
 
       <SwapSelectorModal
         swapSelectorOpen={swapSelectorOpen}

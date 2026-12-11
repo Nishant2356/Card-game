@@ -35,20 +35,20 @@ export default function MoveSelectionModal({
           {movePool.map((move, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-between p-2 rounded-lg border border-gray-300 hover:bg-gray-100 transition"
+              className="flex items-center justify-between p-2 rounded-lg border border-white/15 hover:bg-white/5 transition"
             >
               <div>
                 <div className="font-bold">{move.name}</div>
-                <div className="text-sm text-gray-600">{move.type}</div>
+                <div className="text-sm text-white/65">{move.type}</div>
               </div>
               <div className="flex items-center gap-2">
                 {move.power !== undefined && (
-                  <span className="text-xs font-semibold text-gray-700">Power: {move.power}</span>
+                  <span className="text-xs font-semibold text-white/80">Power: {move.power}</span>
                 )}
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger>
-                      <Info className="w-5 h-5 text-blue-500 cursor-pointer" />
+                      <Info className="w-5 h-5 text-red-300 cursor-pointer" />
                     </TooltipTrigger>
                     <TooltipContent className="max-w-xs">
                       <p>{move.description || "No description available"}</p>

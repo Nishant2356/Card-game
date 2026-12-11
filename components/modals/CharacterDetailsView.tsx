@@ -107,7 +107,7 @@ export default function CharacterDetailsView({
   const inspectedFull = inspectedMove ? moveDetailsMap[inspectedMove.name] : null;
 
   return (
-    <div className="relative flex flex-col bg-gradient-to-br from-[#060919] via-[#0a0f2c] to-black text-white overflow-y-auto max-h-[84vh] rounded-2xl p-4 sm:p-6">
+    <div className="relative flex flex-col bg-gradient-to-br from-[#171516] via-[#201717] to-black text-white overflow-y-auto max-h-[84vh] rounded-2xl p-4 sm:p-6">
       {/* Ambient background glow matching character theme */}
       <div
         className="pointer-events-none absolute inset-0 opacity-20 blur-3xl -z-10"
@@ -135,7 +135,7 @@ export default function CharacterDetailsView({
           </p>
         </div>
 
-        <div className="px-4 py-1.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold tracking-wider uppercase text-indigo-300">
+        <div className="px-4 py-1.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold tracking-wider uppercase text-red-300">
           {character.universe || "Multiverse"}
         </div>
       </header>
@@ -148,7 +148,7 @@ export default function CharacterDetailsView({
             <h2 className="text-2xl font-black uppercase tracking-tight text-white">
               {character.name}
             </h2>
-            <p className="text-xs text-indigo-300 font-semibold mt-0.5">
+            <p className="text-xs text-red-300 font-semibold mt-0.5">
               {character.title} • {character.universe}
             </p>
             {character.description && (
@@ -311,7 +311,7 @@ export default function CharacterDetailsView({
                     onClick={() => handleUnequip(m.name)}
                     className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
                       isInspected
-                        ? "bg-indigo-500/20 border-indigo-400"
+                        ? "bg-red-500/20 border-red-400"
                         : "bg-black/45 border-white/15 hover:bg-white/10"
                     }`}
                   >
@@ -408,7 +408,7 @@ export default function CharacterDetailsView({
               type="button"
               onClick={handleSave}
               disabled={equipped.length === 0}
-              className="flex-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white text-xs font-bold uppercase shadow-[0_0_20px_rgba(139,92,246,0.5)] hover:scale-[1.02] transition"
+              className="flex-1 arena-action text-xs font-bold uppercase shadow-[0_0_20px_rgba(210,72,55,0.5)] hover:scale-[1.02] transition"
             >
               <Check className="w-3.5 h-3.5 mr-1.5" /> Save Loadout
             </Button>

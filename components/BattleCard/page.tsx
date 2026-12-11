@@ -111,7 +111,7 @@ export default function BattleCard({
 
           {/* ── FRONT SIDE (Full-Bleed Art + Glassmorphic Move Overlay) ─── */}
           <div
-            className="card-side absolute inset-0 rounded-2xl overflow-hidden flex flex-col justify-end bg-slate-950"
+            className="card-side absolute inset-0 rounded-2xl overflow-hidden flex flex-col justify-end bg-neutral-950"
             style={{
               backfaceVisibility: "hidden",
               border: `2px solid ${theme.borderColor}`,
@@ -155,7 +155,7 @@ export default function BattleCard({
 
               {/* Move List or Pending Switch Lock */}
               {pendingSwitch ? (
-                <div className="mt-1 p-2 rounded-xl bg-indigo-950/90 border border-indigo-400/50 text-center space-y-1.5 backdrop-blur-md">
+                <div className="mt-1 p-2 rounded-xl bg-red-950/90 border border-red-400/50 text-center space-y-1.5 backdrop-blur-md">
                   <div className="text-[10px] font-bold text-indigo-200 uppercase tracking-wide">
                     🔄 Switching to
                   </div>
@@ -234,7 +234,7 @@ export default function BattleCard({
 
           {/* ── BACK SIDE (Dimmed Full-Bleed Art + Live Stats) ──────────── */}
           <div
-            className="card-side absolute inset-0 rounded-2xl overflow-hidden flex flex-col justify-center p-3 text-white bg-slate-950"
+            className="card-side absolute inset-0 rounded-2xl overflow-hidden flex flex-col justify-center p-3 text-white bg-neutral-950"
             style={{
               transform: "rotateY(180deg)",
               backfaceVisibility: "hidden",

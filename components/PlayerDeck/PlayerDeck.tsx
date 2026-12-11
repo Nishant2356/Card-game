@@ -15,9 +15,9 @@ export default function PlayerDeck({
 }) {
   const getUniqueKey = (player: string, id: string | number) => `${player}-${id}`;
   return (
-    <div className="flex space-x-4">
+    <div className="flex flex-wrap justify-center gap-4 max-h-[75svh] overflow-y-auto">
       {deck.map((card, idx) => (
-        <div key={idx} className="flex flex-col items-center">
+        <div key={card.deckid} className="flex flex-col items-center">
             <BattleCard
               key={getUniqueKey(title, card.character.id)}
               character={card.character}
@@ -31,7 +31,7 @@ export default function PlayerDeck({
               isGlowing={false}
               isTargetGlowing={false}
             />
-          {showSwap && <Button onClick={() => swapMethod(idx, title)} className="mt-2">Swap In</Button>}
+          {showSwap && <Button disabled={card.currentStats.hp <= 0} onClick={() => swapMethod(idx, title)} className="arena-action mt-2">{card.currentStats.hp <= 0 ? "Fainted" : "Swap In"}</Button>}
         </div>
       ))}
     </div>

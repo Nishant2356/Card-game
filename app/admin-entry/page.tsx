@@ -276,7 +276,7 @@ export default function AdminEntryPage() {
               onClick={() => toggleItem(selected, setter, opt)}
               className={`text-xs px-2.5 py-1 rounded-full border transition ${
                 active
-                  ? "bg-indigo-600 border-indigo-400 text-white"
+                  ? "bg-red-800 border-red-400 text-white"
                   : "bg-white/5 border-white/15 text-white/70 hover:bg-white/10"
               }`}
             >
@@ -341,7 +341,7 @@ export default function AdminEntryPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-gray-900 to-black text-white p-6">
+    <div className="arena-stage admin-stage text-white p-6">
       <Toaster position="top-center" />
       <div className="max-w-7xl mx-auto space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4">
@@ -354,13 +354,13 @@ export default function AdminEntryPage() {
           <div className="flex gap-2">
             <Button
               onClick={() => setTab("move")}
-              className={tab === "move" ? "bg-indigo-600" : "bg-white/10 hover:bg-white/20"}
+              className={tab === "move" ? "bg-red-800" : "bg-white/10 hover:bg-white/20"}
             >
               + Add Move ({moves.length})
             </Button>
             <Button
               onClick={() => setTab("character")}
-              className={tab === "character" ? "bg-indigo-600" : "bg-white/10 hover:bg-white/20"}
+              className={tab === "character" ? "bg-red-800" : "bg-white/10 hover:bg-white/20"}
             >
               + Add Character ({characters.length})
             </Button>
@@ -369,7 +369,7 @@ export default function AdminEntryPage() {
 
         {tab === "move" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <Card className="lg:col-span-8 bg-gray-900/80 border-white/10 text-white">
+            <Card className="lg:col-span-8 bg-neutral-900/95 border-white/10 text-white">
               <CardHeader>
                 <CardTitle>New Move (All Schema Fields)</CardTitle>
               </CardHeader>
@@ -657,14 +657,14 @@ export default function AdminEntryPage() {
                     <Input value={moveDesc} onChange={(e) => setMoveDesc(e.target.value)} placeholder="Battle tooltip..." className={inputClass} />
                   </div>
 
-                  <Button type="submit" disabled={saving} className="w-full py-5 bg-indigo-600 hover:bg-indigo-500 font-bold">
+                  <Button type="submit" disabled={saving} className="w-full py-5 bg-red-800 hover:bg-red-700 font-bold">
                     {saving ? "Saving..." : "Save Move to backup-db.json"}
                   </Button>
                 </form>
               </CardContent>
             </Card>
 
-            <Card className="lg:col-span-4 bg-gray-900/80 border-white/10 text-white">
+            <Card className="lg:col-span-4 bg-neutral-900/95 border-white/10 text-white">
               <CardHeader>
                 <CardTitle>Existing Moves ({moves.length})</CardTitle>
               </CardHeader>
@@ -687,7 +687,7 @@ export default function AdminEntryPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <Card className="lg:col-span-8 bg-gray-900/80 border-white/10 text-white">
+            <Card className="lg:col-span-8 bg-neutral-900/95 border-white/10 text-white">
               <CardHeader>
                 <CardTitle>New Character (All Schema Fields)</CardTitle>
               </CardHeader>
@@ -769,7 +769,7 @@ export default function AdminEntryPage() {
                             title={ab.description}
                             className={`text-xs px-2.5 py-1 rounded-full border transition ${
                               active
-                                ? "bg-indigo-600 border-indigo-400 text-white"
+                                ? "bg-red-800 border-red-400 text-white"
                                 : "bg-white/5 border-white/15 text-white/70 hover:bg-white/10"
                             }`}
                           >
@@ -804,14 +804,14 @@ export default function AdminEntryPage() {
                     </div>
                   </div>
 
-                  <Button type="submit" disabled={saving} className="w-full py-5 bg-indigo-600 hover:bg-indigo-500 font-bold">
+                  <Button type="submit" disabled={saving} className="w-full py-5 bg-red-800 hover:bg-red-700 font-bold">
                     {saving ? "Saving..." : "Save Character to backup-db.json"}
                   </Button>
                 </form>
               </CardContent>
             </Card>
 
-            <Card className="lg:col-span-4 bg-gray-900/80 border-white/10 text-white">
+            <Card className="lg:col-span-4 bg-neutral-900/95 border-white/10 text-white">
               <CardHeader>
                 <CardTitle>Existing Characters ({characters.length})</CardTitle>
               </CardHeader>

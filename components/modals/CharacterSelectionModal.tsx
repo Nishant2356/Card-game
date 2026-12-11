@@ -69,7 +69,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        className="!w-[95vw] !max-w-[1250px] max-h-[92vh] flex flex-col bg-gradient-to-b from-[#0b1026] via-[#090d1f] to-black border border-white/10 shadow-2xl rounded-3xl p-6 overflow-hidden"
+        className="!w-[95vw] !max-w-[1250px] max-h-[92vh] flex flex-col bg-gradient-to-b from-[#211b1b] via-[#171618] to-black border border-white/10 shadow-2xl rounded-3xl p-3 sm:p-6 overflow-hidden"
       >
         {inspectingChar ? (
           <CharacterDetailsView
@@ -85,7 +85,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
         <>
         <DialogHeader className="shrink-0">
           <DialogTitle className="text-2xl sm:text-3xl font-extrabold text-center text-white tracking-tight">
-            Select Your Champions, <span className="text-indigo-400">{player}</span>
+            Select Your Champions, <span className="text-red-400">{player}</span>
           </DialogTitle>
           <p className="text-center text-white/55 mt-1 text-xs sm:text-sm">
             Choose 4 fighters • Click a card to select • Click ↻ to flip &amp; customize moves
@@ -93,7 +93,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
         </DialogHeader>
 
         {/* Scrollable Compact Card Grid */}
-        <div className="mt-4 flex-1 overflow-y-auto px-2 py-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 justify-items-center">
+        <div className="mt-4 flex-1 overflow-y-auto px-2 py-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,195px),1fr))] gap-5 justify-items-center">
           {characters.map((char) => {
             const idx = selected.findIndex((c) => c.id === char.id);
             return (
@@ -161,7 +161,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
             disabled={selected.length !== 4}
             className={`px-7 py-5 text-sm sm:text-base font-extrabold tracking-wide uppercase rounded-xl transition-all duration-300 ${
               selected.length === 4
-                ? "bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(139,92,246,0.65)] hover:scale-105"
+                ? "arena-action shadow-[0_0_24px_rgba(210,72,55,0.65)] hover:scale-105"
                 : "bg-white/10 text-white/40 cursor-not-allowed"
             }`}
           >

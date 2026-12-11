@@ -1,5 +1,7 @@
 "use client";
 
+import { Plus, Swords } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -89,22 +91,13 @@ export default function BattlePreparation() {
   };
 
   return (
-    <div className="min-h-screen w-full p-8 bg-gradient-to-br from-[#0f172a] via-[#081029] to-[#120717] flex flex-col items-center">
-      {/* Decorative background blobs */}
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-32 top-10 w-96 h-96 rounded-full bg-gradient-to-tr from-indigo-700/30 to-transparent blur-3xl opacity-50" />
-        <div className="absolute -right-32 bottom-10 w-96 h-96 rounded-full bg-gradient-to-br from-rose-600/25 to-transparent blur-3xl opacity-50" />
-      </div>
-
-      {/* Header */}
+    <div className="arena-stage preparation">
       <header className="w-full max-w-5xl mb-8 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-yellow-400 to-pink-500 flex items-center justify-center shadow-xl">
-            <span className="text-2xl font-extrabold">⚔️</span>
-          </div>
+          <div className="arena-sign" aria-hidden="true"><Swords size={27}/></div>
           <div>
             <h1 className="text-2xl md:text-3xl text-white font-extrabold">
-              Prepare for the Showdown
+              Squad selection
             </h1>
             <p className="text-sm text-white/70 mt-1">
               Assemble your 4-character squad — your picks stay hidden until battle!
@@ -123,10 +116,10 @@ export default function BattlePreparation() {
       {/* Main Content: Your Team + Opponent Status / Start */}
       <main className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
         {/* Your Team (7 cols) */}
-        <section className="md:col-span-7 bg-gradient-to-b from-white/5 to-white/[0.02] border border-white/10 rounded-2xl p-6 shadow-lg">
+        <section className="arena-panel md:col-span-7 border border-white/10 rounded-2xl p-6 shadow-lg">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xs uppercase tracking-wider text-indigo-300 font-semibold">
+              <div className="text-xs uppercase tracking-wider text-red-300 font-semibold">
                 Your Squad ({myRole})
               </div>
               <div className="text-xl text-white font-bold mt-0.5">
@@ -135,7 +128,7 @@ export default function BattlePreparation() {
             </div>
 
             <Button
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+              className="arena-action"
               onClick={handleOpenModal}
             >
               {myTeam ? "Re-select Team" : "Select Characters"}
@@ -167,18 +160,21 @@ export default function BattlePreparation() {
                 ))}
               </div>
             ) : (
-              <div className="py-10 text-center text-white/50 border border-dashed border-white/10 rounded-xl">
-                No characters selected yet. Click{" "}
-                <span className="font-semibold text-white">Select Characters</span> to pick your 4 fighters.
+              <div className="squad-slots" aria-label="Four open squad slots">
+                {[1, 2, 3, 4].map(slot => (
+                  <button key={slot} type="button" onClick={handleOpenModal} aria-label={"Choose fighters for your squad, slot " + slot}>
+                    <Plus size={20}/><span>Slot {slot}</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
         </section>
 
         {/* Match Status & Host Start (5 cols) */}
-        <section className="md:col-span-5 bg-gradient-to-br from-black/60 to-white/[0.03] p-6 rounded-2xl border border-white/10 shadow-2xl flex flex-col gap-5">
+        <section className="arena-panel md:col-span-5 p-6 rounded-2xl border border-white/10 shadow-2xl flex flex-col gap-5">
           <div className="text-center">
-            <div className="text-4xl text-white font-black tracking-tight">VS</div>
+            <div className="duel-vs">VS</div>
             <p className="text-xs text-white/50 mt-1">
               Opponent picks are hidden until the battle begins
             </p>
@@ -220,7 +216,7 @@ export default function BattlePreparation() {
               onClick={goToBattle}
               className={`w-full py-5 rounded-xl font-bold text-base transition ${
                 bothReady
-                  ? "bg-gradient-to-r from-emerald-500 to-lime-400 text-black hover:opacity-95 shadow-lg"
+                  ? "arena-action"
                   : "bg-white/5 text-white/40 cursor-not-allowed"
               }`}
             >
