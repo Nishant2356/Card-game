@@ -208,6 +208,15 @@
 @keyframes landing-arrive { from { opacity: 0; transform: translateY(10px); } }
 @keyframes landing-breathe { to { transform: scale(1.035); } }
 @keyframes landing-drift { 0% { opacity: 0; transform: translate(-12px,25px) rotate(-29deg); } 25%,65% { opacity: .8; } 100% { opacity: 0; transform: translate(56px,-40px) rotate(-29deg); } }
+@media(max-width: 1150px) {
+  .landing-art {
+    background-image: url('/images/ronin-portrait.webp');
+    background-position: right 18%;
+    background-size: max(68%, 560px) auto;
+    background-repeat: no-repeat;
+    transform-origin: 75% 30%;
+  }
+}
 @media(max-width: 720px) {
   .landing-header { height: 61px; gap: 20px; }
   .landing-header nav { margin-left: auto; }
@@ -216,7 +225,11 @@
   .landing-sound span { display: none; }
   .landing-brand { font-size: 18px; }
   .landing-hero { min-height: 600px; align-items: end; }
-  .landing-art { background-position: 77% top; background-size: auto 75%; background-repeat: no-repeat; }
+  .landing-art {
+    background-position: center top;
+    background-size: max(100%, 390px) auto;
+    transform-origin: center 22%;
+  }
   .landing-shade { background: linear-gradient(0deg,#131416 19%,#131416e6 33%,#13141680 49%,transparent 76%); }
   .landing-copy { padding: 210px var(--gutter) 32px; }
   .landing-copy h1 { font-size: clamp(78px,15vw,100px); margin: 17px 0; }
