@@ -68,23 +68,20 @@ export default function BattlePage() {
   const getUniqueKey = (player: string, id: string | number) => `${player}-${id}`;
 
   useEffect(() => {
-    audioRef.current = new Audio('/sounds/background/background_music.mp3');
-    audioRef.current.loop = true;
-    audioRef.current.volume = 0.5;
-
-    const tryAutoplay = async () => {
-      try {
-        await audioRef.current?.play();
-        setIsMusicPlaying(true);
-      } catch (err) {
-        setIsMusicPlaying(false);
-      }
-    };
-    tryAutoplay();
-    console.log(myRoomId)
+    const music = new Audio();
+    music.preload = "none";
+    music.src = "/sounds/background/background_music.mp3";
+    music.loop = true;
+    music.volume = 0.5;
+    music.onplaying = () => setIsMusicPlaying(true);
+    music.onpause = () => setIsMusicPlaying(false);
+    audioRef.current = music;
 
     return () => {
-      audioRef.current?.pause();
+      music.onplaying = null;
+      music.onpause = null;
+      music.pause();
+      audioRef.current = null;
     };
   }, []);
   
@@ -214,16 +211,13 @@ useEffect(() => {
 
 
   const toggleMusic = () => {
-    if (!audioRef.current) return;
-
-    if (isMusicPlaying) {
-      audioRef.current.pause();
+    const music = audioRef.current;
+    if (!music) return;
+    if (music.paused) {
+      music.play().catch(() => setIsMusicPlaying(false));
     } else {
-      audioRef.current.play()
-        .then(() => setIsMusicPlaying(true))
-        .catch(err => console.error("Error playing music:", err));
+      music.pause();
     }
-    setIsMusicPlaying(!isMusicPlaying);
   };
 
   useEffect(() => {
