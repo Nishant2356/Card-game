@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ArrowLeft, Heart, Shield, Sparkles, Sword, Zap, AlertCircle, RotateCcw, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type MoveItem = {
+  moveType?: string;
+  target?: string;
+  targetTypes?: string[];
   name: string;
   type: string;
   power?: number;
@@ -26,7 +29,7 @@ type CharacterItem = {
   universe: string;
   image: string;
   description?: string;
-  stats: { hp: number; attack: number; defense: number; speed: number };
+  stats: { spAttack: number; spDefense: number; hp: number; attack: number; defense: number; speed: number };
   movePool: MoveItem[];
   abilities: AbilityItem[];
   theme: { primaryColor: string; secondaryColor: string; borderColor: string; glowColor: string };
@@ -49,7 +52,6 @@ export default function CharacterDetailsView({
   const [inspectedMove, setInspectedMove] = useState<MoveItem | null>(
     equipped[0] ?? character.movePool[0] ?? null
   );
-  const [moveDetailsMap, setMoveDetailsMap] = useState<Record<string, any>>({});
   const [tilt, setTilt] = useState<{ rx: number; ry: number; gx: number; gy: number } | null>(null);
 
   const theme = character.theme || {
@@ -58,20 +60,6 @@ export default function CharacterDetailsView({
     borderColor: "#818cf8",
     glowColor: "rgba(99, 102, 241, 0.7)",
   };
-
-  // Fetch full move metadata (cooldown, targetTypes, contact, etc.) for rich tooltips
-  useEffect(() => {
-    const names = character.movePool.map((m) => m.name).filter(Boolean);
-    if (names.length === 0) return;
-    fetch(`/api/moveByName?names=${encodeURIComponent(names.join(","))}`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((rows: any[]) => {
-        const map: Record<string, any> = {};
-        for (const r of rows) map[r.name] = r;
-        setMoveDetailsMap(map);
-      })
-      .catch(() => {});
-  }, [character]);
 
   const reserveMoves = character.movePool.filter(
     (m) => !equipped.some((e) => e.name === m.name)
@@ -104,7 +92,7 @@ export default function CharacterDetailsView({
     onBack();
   };
 
-  const inspectedFull = inspectedMove ? moveDetailsMap[inspectedMove.name] : null;
+
 
   return (
     <div className="relative flex flex-col bg-gradient-to-br from-[#171516] via-[#201717] to-black text-white overflow-y-auto max-h-[84vh] rounded-2xl p-4 sm:p-6">
@@ -158,7 +146,7 @@ export default function CharacterDetailsView({
             )}
           </div>
 
-          {/* Base Attributes */}
+          {/* Level 50 attributes */}
           <div>
             <div className="text-[11px] uppercase tracking-wider text-white/50 font-bold mb-2.5">
               Base Attributes
@@ -168,7 +156,9 @@ export default function CharacterDetailsView({
                 { label: "HP", val: character.stats.hp, icon: Heart, bar: "from-emerald-400 to-teal-500", text: "text-emerald-300" },
                 { label: "ATK", val: character.stats.attack, icon: Sword, bar: "from-rose-400 to-red-500", text: "text-rose-300" },
                 { label: "DEF", val: character.stats.defense, icon: Shield, bar: "from-sky-400 to-blue-500", text: "text-sky-300" },
-                { label: "SPD", val: character.stats.speed, icon: Zap, bar: "from-amber-300 to-orange-500", text: "text-amber-300" },
+                { label: "SpA", val: character.stats.spAttack, icon: Sparkles, bar: "from-red-400 to-orange-400", text: "text-orange-300" },
+                { label: "SpD", val: character.stats.spDefense, icon: Shield, bar: "from-indigo-400 to-violet-400", text: "text-indigo-300" },
+                { label: "SPE", val: character.stats.speed, icon: Zap, bar: "from-amber-300 to-orange-500", text: "text-amber-300" },
               ].map(({ label, val, icon: Icon, bar, text }) => (
                 <div key={label} className="flex items-center gap-2.5">
                   <span className="flex items-center gap-1.5 w-14 text-xs font-bold text-white/80">
@@ -177,7 +167,7 @@ export default function CharacterDetailsView({
                   <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full bg-gradient-to-r ${bar}`}
-                      style={{ width: `${Math.min(100, Math.max(0, val))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, val * 100 / (label === "HP" ? 330 : 275)))}%` }}
                     />
                   </div>
                   <span className={`w-8 text-right text-xs font-extrabold ${text}`}>{val}</span>
@@ -303,7 +293,6 @@ export default function CharacterDetailsView({
             </div>
             <div className="space-y-2">
               {equipped.map((m) => {
-                const full = moveDetailsMap[m.name];
                 const isInspected = inspectedMove?.name === m.name;
                 return (
                   <div
@@ -318,8 +307,8 @@ export default function CharacterDetailsView({
                     <div className="min-w-0 pr-2">
                       <div className="text-xs font-bold text-white truncate">{m.name}</div>
                       <div className="text-[10px] text-white/60">
-                        {full?.moveType || m.type} • Pwr {full?.power ?? m.power ?? 0} • Acc {full?.accuracy ?? m.accuracy ?? 100}%
-                        {(full?.cooldown ?? 0) > 0 ? ` • CD ${full.cooldown}t` : ""}
+                        {m.moveType || m.type} • Pwr {m.power ?? 0} • Acc {m.accuracy ?? 100}%
+                        {(m.cooldown ?? 0) > 0 ? ` • CD ${m.cooldown}t` : ""}
                       </div>
                     </div>
                     <button
@@ -347,7 +336,6 @@ export default function CharacterDetailsView({
               </div>
               <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                 {reserveMoves.map((m) => {
-                  const full = moveDetailsMap[m.name];
                   return (
                     <div
                       key={m.name}
@@ -357,7 +345,7 @@ export default function CharacterDetailsView({
                       <div className="min-w-0 pr-2">
                         <div className="text-xs font-semibold text-white/90 truncate">{m.name}</div>
                         <div className="text-[10px] text-white/50">
-                          {full?.moveType || m.type} • Pwr {full?.power ?? m.power ?? 0}
+                          {m.moveType || m.type} • Pwr {m.power ?? 0}
                         </div>
                       </div>
                       <button
@@ -386,11 +374,11 @@ export default function CharacterDetailsView({
                   <AlertCircle className="w-3.5 h-3.5" /> {inspectedMove.name}
                 </span>
                 <span className="text-[10px] text-white/55 uppercase">
-                  {inspectedFull?.target || inspectedFull?.targetTypes?.[0] || "single"}
+                  {inspectedMove.target || inspectedMove.targetTypes?.[0] || "single"}
                 </span>
               </div>
               <p className="text-[11px] text-white/80 leading-relaxed">
-                {inspectedFull?.description || inspectedMove.description || "No description available."}
+                {inspectedMove.description || "No description available."}
               </p>
             </div>
           )}

@@ -1,46 +1,87 @@
 {
   "characters": [
     {
-      "id": 1000,
+      "id": 1,
+      "name": "Sung Jinwoo",
+      "title": "Shadow Monarch",
+      "universe": "Solo Leveling",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7DZ4klX5paGQgHsDvjMSKgSg5N7LfRb-wmFOsBJEMh-RdOTJWmBLZW3U&s=10",
+      "description": "starting out as a weak E-Rank South Korean Hunter before becoming the second Shadow Monarch and humanity's strongest fighter",
+      "stats": {
+        "hp": 106,
+        "attack": 154,
+        "defense": 100,
+        "spAttack": 105,
+        "spDefense": 90,
+        "speed": 130
+      },
+      "movePool": [
+        {
+          "id": 21,
+          "name": "Shadow Extraction"
+        },
+        {
+          "id": 22,
+          "name": "Dragon's Fear"
+        },
+        {
+          "id": 23,
+          "name": "Stealth"
+        },
+        {
+          "id": 24,
+          "name": "Dagger Rush"
+        },
+        {
+          "id": 25,
+          "name": "Mutilate"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "intimidate",
+          "name": "Intimidate",
+          "description": ""
+        }
+      ],
+      "theme": {
+        "glowColor": "rgba(0, 150, 255, 0.7)",
+        "borderColor": "cyan",
+        "primaryColor": "#66ccff",
+        "secondaryColor": "#003366"
+      }
+    },
+    {
+      "id": 2,
       "name": "Sukuna",
       "title": "King of Curses",
       "universe": "Jujutsu Kaisen",
       "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTQwU5RAlUacSXjQfRSRSCDORe-0cjkYD6w_H9sFgZ-ea7E2LqkAPIN1zI&s=10",
       "description": "King of Curses strongest sorcerer in history",
       "stats": {
-        "hp": 98,
-        "speed": 96,
-        "attack": 90,
-        "defense": 97
+        "hp": 105,
+        "attack": 150,
+        "defense": 90,
+        "spAttack": 150,
+        "spDefense": 90,
+        "speed": 95
       },
       "movePool": [
         {
-          "name": "Dismantle",
-          "type": "Physical",
-          "power": 70,
-          "accuracy": 100,
-          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+          "id": 2,
+          "name": "Dismantle"
         },
         {
-          "name": "Cleave",
-          "type": "Special",
-          "power": 70,
-          "accuracy": 100,
-          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+          "id": 3,
+          "name": "Cleave"
         },
         {
-          "name": "Fuga",
-          "type": "Physical",
-          "power": 110,
-          "accuracy": 90,
-          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+          "id": 4,
+          "name": "Fuga"
         },
         {
-          "name": "Malevonent Shrine",
-          "type": "Special",
-          "power": 0,
-          "accuracy": 100,
-          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+          "id": 5,
+          "name": "Malevonent Shrine"
         }
       ],
       "abilities": [
@@ -58,55 +99,41 @@
       }
     },
     {
-      "id": 2,
+      "id": 3,
       "name": "Akaza",
       "title": "Upper Demon 3",
       "universe": "Demon Slayer",
       "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSqQG2vDvHFwfDEXA8jwqcxh-rZjWTaoLEJhMyU9sEvsg&s=10",
       "description": "Upper Rank 3 Demon of the Twelve Kizuki, a master of martial arts and Compass Needle.",
       "stats": {
-        "hp": 98,
-        "speed": 96,
-        "attack": 90,
-        "defense": 97
+        "hp": 100,
+        "attack": 150,
+        "defense": 140,
+        "spAttack": 100,
+        "spDefense": 90,
+        "speed": 90
       },
       "movePool": [
         {
-          "name": "Compass Needle",
-          "type": "Physical",
-          "power": 60,
-          "accuracy": 100,
-          "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow."
+          "id": 18,
+          "name": "Compass Needle"
         },
         {
-          "name": "Annihilation Type",
-          "type": "Physical",
-          "power": 70,
-          "accuracy": 100,
-          "description": "A straight and overwhelming punch infused with destructive energy, meant to annihilate the opponent with raw force."
+          "id": 20,
+          "name": "Annihilation Type"
         },
         {
-          "name": "Air Type",
-          "type": "Physical",
-          "power": 70,
-          "accuracy": 85,
-          "description": "Akaza strikes the air with such force that shockwaves ripple outward, damaging all opponents in range."
+          "id": 14,
+          "name": "Air Type"
         },
         {
-          "name": "Destructive Death",
-          "type": "physical",
-          "power": 70,
-          "accuracy": 95,
-          "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health."
+          "id": 1,
+          "name": "Destructive Death"
         },
         {
-          "name": "Shockwave",
-          "type": "physical",
-          "power": 60,
-          "accuracy": 100,
-          "description": "Muzan lashes out with whip-like appendages made from his flesh, dealing heavy damage and reducing the target's defenses."
+          "id": 7,
+          "name": "Shockwave"
         }
-        
       ],
       "abilities": [
         {
@@ -125,53 +152,36 @@
       "updatedAt": "2025-08-05T17:56:15.923Z"
     },
     {
-      "id": 1,
+      "id": 4,
       "name": "Satoru Gojo",
       "title": "Jujutsu Sorcerer",
       "universe": "Jujutsu Kaisen",
       "image": "https://4kwallpapers.com/images/walls/thumbs_3t/9292.jpg",
       "description": "The strongest sorcerer alive, wielding the Limitless and Six Eyes.",
       "stats": {
-        "hp": 90,
-        "speed": 95,
-        "attack": 85,
-        "defense": 70
+        "hp": 100,
+        "attack": 100,
+        "defense": 90,
+        "spAttack": 150,
+        "spDefense": 140,
+        "speed": 90
       },
       "movePool": [
         {
-          "name": "Lapse: Blue",
-          "type": "damage",
-          "power": 50,
-          "accuracy": 100,
-          "description": "Generates a powerful vacuum that pulls enemies inward."
+          "id": 10,
+          "name": "Lapse: Blue"
         },
         {
-          "name": "Reversal: Red",
-          "type": "damage",
-          "power": 50,
-          "accuracy": 100,
-          "description": "Pushes enemies away with a strong repulsive cursed energy blast."
+          "id": 19,
+          "name": "Reversal: Red"
         },
         {
-          "name": "Hollow Purple",
-          "type": "damage",
-          "power": 100,
-          "accuracy": 80,
-          "description": "Combines Red & Blue for massive destructive cursed energy damage."
+          "id": 17,
+          "name": "Hollow Purple"
         },
         {
-          "name": "Infinite Void",
-          "type": "support",
-          "power": 0,
-          "accuracy": 80,
-          "description": "Traps enemies in Unlimited Void, overwhelming their senses."
-        },
-        {
-          "name": "loda Void",
-          "type": "support",
-          "power": 0,
-          "accuracy": 80,
-          "description": "Traps enemies in Unlimited Void, overwhelming their senses."
+          "id": 15,
+          "name": "Infinite Void"
         }
       ],
       "abilities": [
@@ -196,281 +206,6 @@
       "updatedAt": "2025-08-05T17:56:15.923Z"
     },
     {
-      "id": 4,
-      "name": "Sanemi Shinazugawa",
-      "title": "Wind Hashira",
-      "universe": "Demon Slayer",
-      "image": "https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcSHx9vvJ1-tJ27DvDtxtQGNoDVvnh4PFEqiIFIK8SH_YuheIvKE",
-      "description": "The fierce and unpredictable Wind Hashira, known for his relentless combat style and mastery of Wind Breathing techniques.",
-      "stats": {
-        "hp": 90,
-        "speed": 94,
-        "attack": 91,
-        "defense": 92
-      },
-      "movePool": [
-        {
-          "name": "First Form: Dust Whirlwind Cutter",
-          "type": "Physical",
-          "power": 80,
-          "description": "A multi-directional slashing attack that cuts through enemies with whirling winds."
-        },
-        {
-          "name": "Second Form: Claws-Purifying Wind",
-          "type": "Physical",
-          "power": 82,
-          "description": "A claw-like slashing technique with purifying wind force."
-        },
-        {
-          "name": "Sixth Form: Black Wind Mountain Mist",
-          "type": "Special",
-          "power": 88,
-          "description": "A technique that creates disorienting mist and high-speed wind slashes."
-        },
-        {
-          "name": "Seventh Form: Gale – Sudden Gusts",
-          "type": "Ultimate",
-          "power": 105,
-          "description": "A devastating barrage of wind blades unleashed in a sudden explosive gust."
-        }
-      ],
-      "abilities": [
-        {
-          "id": "feral_instincts",
-          "name": "Feral Instincts",
-          "description": "Increases speed and evasion by 15% when under 50% HP."
-        }
-      ],
-      "theme": {
-        "glowColor": "rgba(0, 255, 150, 0.6)",
-        "borderColor": "#00ff99",
-        "primaryColor": "#00ff99",
-        "secondaryColor": "#004d33"
-      },
-      "createdAt": "2025-08-05T18:07:26.230Z",
-      "updatedAt": "2025-08-05T18:07:26.230Z"
-    },
-    {
-      "id": 6,
-      "name": "Zenitsu Agatsuma",
-      "title": "Demon Slayer",
-      "universe": "Demon Slayer",
-      "image": "https://wallpapers.com/images/hd/demon-slayer-zenitsu-pfp-oaizqqb7636rfdzf.jpg",
-      "description": "A member of the Demon Slayer Corps, Zenitsu wields Thunder Breathing with extraordinary speed and reflexes, often revealing his true potential in unconscious states.",
-      "stats": {
-        "hp": 90,
-        "speed": 95,
-        "attack": 88,
-        "defense": 99
-      },
-      "movePool": [
-        {
-          "name": "First Form: Thunderclap and Flash",
-          "type": "Physical",
-          "power": 80,
-          "description": "Executes six rapid consecutive slashes at lightning speed."
-        },
-        {
-          "name": "Thunderclap and Flash: God Speed",
-          "type": "Ultimate",
-          "power": 105,
-          "description": "Zenitsu pushes his speed to the maximum, striking with blinding force."
-        },
-        {
-          "name": "Seventh Form: Honoikazuchi no Kami",
-          "type": "Ultimate",
-          "power": 110,
-          "description": "Unleashes a lightning dragon-like attack, embodying thunder’s fury."
-        },
-        {
-          "name": "Enhanced Hearing Combat Reflex",
-          "type": "Passive",
-          "power": 0,
-          "description": "Uses superhuman hearing to predict enemy movements and react instinctively."
-        }
-      ],
-      "abilities": [
-        {
-          "id": "lightning_reflex",
-          "name": "Lightning Reflex",
-          "description": "Increases dodge chance by 25% when HP drops below 50%."
-        }
-      ],
-      "theme": {
-        "glowColor": "rgba(255, 255, 0, 0.7)",
-        "borderColor": "yellow",
-        "primaryColor": "#fffa65",
-        "secondaryColor": "#ffb300"
-      },
-      "createdAt": "2025-08-05T18:25:22.116Z",
-      "updatedAt": "2025-08-05T18:25:22.116Z"
-    },
-    {
-      "id": 8,
-      "name": "Obanai Iguro",
-      "title": "Serpent Hashira",
-      "universe": "Demon Slayer",
-      "image": "https://i.ebayimg.com/images/g/-igAAeSw5pRoGT9Q/s-l500.jpg",
-      "description": "The Serpent Hashira of the Demon Slayer Corps, Obanai Iguro uses swift, twisting strikes and serpent-like movements with precision and lethality.",
-      "stats": {
-        "hp": 91,
-        "speed": 94,
-        "attack": 89,
-        "defense": 96
-      },
-      "movePool": [
-        {
-          "name": "First Form: Winding Serpent Slash",
-          "type": "Physical",
-          "power": 85,
-          "description": "A winding slash mimicking the unpredictable movement of a serpent."
-        },
-        {
-          "name": "Third Form: Coil of the Serpent",
-          "type": "Physical",
-          "power": 88,
-          "description": "Encircles the target with coiling strikes to restrict their movement."
-        },
-        {
-          "name": "Fourth Form: Twin-Headed Reptile",
-          "type": "Physical",
-          "power": 92,
-          "description": "A two-directional attack imitating the dual strike of a serpent."
-        },
-        {
-          "name": "Fifth Form: Slithering Serpent",
-          "type": "Special",
-          "power": 94,
-          "description": "A swift, slithering technique allowing seamless evasion and counterattacks."
-        }
-      ],
-      "abilities": [
-        {
-          "id": "serpent_reflexes",
-          "name": "Serpent Reflexes",
-          "description": "Increases dodge rate by 25% and grants immunity to binding effects."
-        }
-      ],
-      "theme": {
-        "glowColor": "rgba(179, 153, 255, 0.6)",
-        "borderColor": "#b399ff",
-        "primaryColor": "#f5f5f5",
-        "secondaryColor": "#c8a2ff"
-      },
-      "createdAt": "2025-08-05T18:25:22.116Z",
-      "updatedAt": "2025-08-05T18:25:22.116Z"
-    },
-    {
-      "id": 9,
-      "name": "Doma",
-      "title": "Upper Moon 2",
-      "universe": "Demon Slayer",
-      "image": "https://wallpapercave.com/wp/wp10836762.jpg",
-      "description": "The Upper Rank 2 demon of the Twelve Kizuki, Doma wields deadly cryokinesis, freezing everything in his path with ruthless elegance.",
-      "stats": {
-        "hp": 99,
-        "speed": 96,
-        "attack": 94,
-        "defense": 98
-      },
-      "movePool": [
-        {
-          "name": "Frozen Lotus",
-          "type": "Special",
-          "power": 90,
-          "description": "Unleashes icy lotus flowers that freeze anything they touch."
-        },
-        {
-          "name": "Frozen Cloud",
-          "type": "Special",
-          "power": 88,
-          "description": "Generates a freezing mist to obscure vision and freeze targets."
-        },
-        {
-          "name": "Lotus Frost Bite",
-          "type": "Physical",
-          "power": 92,
-          "description": "A frost-infused strike that chills opponents to the core."
-        },
-        {
-          "name": "Devouring Frost",
-          "type": "Ultimate",
-          "power": 110,
-          "description": "A devastating freezing technique that engulfs everything in lethal frost."
-        }
-      ],
-      "abilities": [
-        {
-          "id": "cryokinesis_mastery",
-          "name": "Cryokinesis Mastery",
-          "description": "Immune to cold-based attacks and increases ice attack power by 30%."
-        }
-      ],
-      "theme": {
-        "glowColor": "rgba(150, 220, 255, 0.6)",
-        "borderColor": "#80e6ff",
-        "primaryColor": "#f0f9ff",
-        "secondaryColor": "#66ccff"
-      },
-      "createdAt": "2025-08-05T18:25:22.116Z",
-      "updatedAt": "2025-08-05T18:25:22.116Z"
-    },
-    {
-      "id": 3,
-      "name": "Kyojuro Rengoku",
-      "title": "Hashira",
-      "universe": "Demon Slayer",
-      "image": "https://images8.alphacoders.com/129/thumb-1920-1296251.jpg",
-      "description": "The Flame Hashira of the Demon Slayer Corps, known for his unwavering spirit and powerful flame breathing techniques.",
-      "stats": {
-        "hp": 95,
-        "speed": 100,
-        "attack": 94,
-        "defense": 90
-      },
-      "movePool": [
-        {
-          "name": "Second Form: Rising Scorching Sun",
-          "type": "Physical",
-          "power": 80,
-          "description": "A fast upward slash enveloped in flames."
-        },
-        {
-          "name": "Third Form: Blazing Universe",
-          "type": "Physical",
-          "power": 85,
-          "description": "A strong downward slash with fiery intensity."
-        },
-        {
-          "name": "Fifth Form: Flame Tiger",
-          "type": "Physical",
-          "power": 95,
-          "description": "A powerful charging attack resembling a flaming tiger."
-        },
-        {
-          "name": "Ninth Form: Rengoku",
-          "type": "Ultimate",
-          "power": 110,
-          "description": "Rengoku's ultimate technique, a full-force flame slash."
-        }
-      ],
-      "abilities": [
-        {
-          "id": "unyielding_spirit",
-          "name": "Unyielding Spirit",
-          "description": "Reduces damage taken by 20% when HP drops below 40%."
-        }
-      ],
-      "theme": {
-        "glowColor": "rgba(255, 100, 0, 0.7)",
-        "borderColor": "gold",
-        "primaryColor": "#ffcc33",
-        "secondaryColor": "#ff3300"
-      },
-      "createdAt": "2025-08-05T18:02:53.688Z",
-      "updatedAt": "2025-08-05T18:02:53.688Z"
-    },
-    {
       "id": 5,
       "name": "Muzan Kibutsuji",
       "title": "Demon King",
@@ -478,39 +213,29 @@
       "image": "https://images6.alphacoders.com/136/thumb-1920-1366570.png",
       "description": "The first demon and the progenitor of all others, Muzan Kibutsuji possesses unmatched strength, regenerative abilities, and terrifying blood demon arts.",
       "stats": {
-        "hp": 100,
-        "speed": 99,
-        "attack": 100,
-        "defense": 99
+        "hp": 106,
+        "attack": 90,
+        "defense": 130,
+        "spAttack": 90,
+        "spDefense": 154,
+        "speed": 110
       },
       "movePool": [
         {
-          "name": "Absorption",
-          "type": "physical",
-          "power": 50,
-          "accuracy": 90,
-          "description": "Muzan lashes out with whip-like appendages made from his flesh, dealing heavy damage and reducing the target's defenses."
+          "id": 6,
+          "name": "Absorption"
         },
         {
-          "name": "Shockwave",
-          "type": "physical",
-          "power": 60,
-          "accuracy": 100,
-          "description": "Muzan lashes out with whip-like appendages made from his flesh, dealing heavy damage and reducing the target's defenses."
+          "id": 7,
+          "name": "Shockwave"
         },
         {
-          "name": "Black Blood Bambles",
-          "type": "physical",
-          "power": 70,
-          "accuracy": 95,
-          "description": "Muzan slashes with hardened, bladed tendrils of blood, damaging two targets and inflicting a bleeding effect over time."
+          "id": 8,
+          "name": "Black Blood Bambles"
         },
         {
-          "name": "Flesh & Bone Whips",
-          "type": "special",
-          "power": 0,
-          "accuracy": 100,
-          "description": "Muzan lashes out with whip-like appendages made from his flesh, dealing heavy damage and reducing the target's defenses."
+          "id": 9,
+          "name": "Flesh & Bone Whips"
         }
       ],
       "abilities": [
@@ -528,75 +253,11 @@
       },
       "createdAt": "2025-08-05T18:12:25.866Z",
       "updatedAt": "2025-08-05T18:12:25.866Z"
-    },
-    {
-      "id": 7,
-      "name": "Gyutaro",
-      "title": "Upper Moon 6",
-      "universe": "Demon Slayer",
-      "image": "https://poggers.com/cdn/shop/articles/76187099215e7d9bbe395979c322e845_5dbb2480-b335-4bcd-b3db-3320003cc063_1200x600_crop_center.webp?v=1758101345",
-      "description": "An Upper Rank Six demon of the Twelve Kizuki, Gyutaro wields deadly poisoned blood sickles and an unrelenting hatred for Demon Slayers.",
-      "stats": {
-        "hp": 99,
-        "speed": 95,
-        "attack": 94,
-        "defense": 93
-      },
-      "movePool": [
-        {
-          "name": "Poisoned Blood Sickles",
-          "type": "physical",
-          "power": 55,
-          "accuracy": 95,
-          "description": "Gyutaro launches his blood-dripping sickles at an opponent, dealing damage and poisoning them for several turns."
-        },
-        {
-          "name": "BDA: Flying Blood Sickles",
-          "type": "special",
-          "power": 80,
-          "accuracy": 90,
-          "description": "Gyutaro hurls his spinning blood sickles toward multiple targets, cutting through two enemies at once."
-        },
-        {
-          "name": "Contorted Dodge",
-          "type": "special",
-          "power": 0,
-          "accuracy": 95,
-          "description": "Using his unnaturally flexible body, increasing his speed and defense for a short time."
-        },
-        {
-          "name": "Cursed Blood Mist",
-          "type": "special",
-          "power": 0,
-          "accuracy": 100,
-          "description": "Gyutaro releases a toxic mist of his blood across the battlefield, poisoning all enemies and lowering their attack power."
-        }
-      ],
-      "abilities": [
-        {
-          "id": "demonic_regeneration",
-          "name": "Demonic Regeneration",
-          "description": "Heals 10% HP every turn and nullifies poison effects on self."
-        },
-        {
-          "id": "intimidate",
-          "name": "Intimidate",
-          "description": "Lowers all opposing active fighters' Attack by 1 stage on entry."
-        }
-      ],
-      "theme": {
-        "glowColor": "rgba(0, 255, 128, 0.6)",
-        "borderColor": "#00ff66",
-        "primaryColor": "#004d26",
-        "secondaryColor": "#007a33"
-      },
-      "createdAt": "2025-08-05T18:25:22.116Z",
-      "updatedAt": "2025-08-05T18:25:22.116Z"
     }
   ],
   "moves": [
     {
-      "id": "2000",
+      "id": 1,
       "name": "Destructive Death",
       "categories": [
         "target"
@@ -620,8 +281,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "2",
-        "Akaza"
+        {
+          "characterid": 3,
+          "name": "Akaza"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -629,7 +292,7 @@
       "cooldown": 0
     },
     {
-      "id": "4000",
+      "id": 2,
       "name": "Dismantle",
       "categories": [
         "target"
@@ -653,8 +316,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1000",
-        "Sukuna"
+        {
+          "characterid": 2,
+          "name": "Sukuna"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -662,7 +327,7 @@
       "cooldown": 0
     },
     {
-      "id": "4001",
+      "id": 3,
       "name": "Cleave",
       "categories": [
         "target"
@@ -686,8 +351,14 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1000",
-        "Sukuna"
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        },
+        {
+          "characterid": 2,
+          "name": "Sukuna"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -695,7 +366,7 @@
       "cooldown": 0
     },
     {
-      "id": "4002",
+      "id": 4,
       "name": "Fuga",
       "categories": [
         "target"
@@ -719,8 +390,14 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1000",
-        "Sukuna"
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        },
+        {
+          "characterid": 2,
+          "name": "Sukuna"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -728,7 +405,7 @@
       "cooldown": 0
     },
     {
-      "id": "2003",
+      "id": 5,
       "name": "Malevonent Shrine",
       "categories": [
         "domain"
@@ -761,19 +438,22 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1000",
-        "Sukuna"
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        },
+        {
+          "characterid": 2,
+          "name": "Sukuna"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 3
     },
-
-
-
     {
-      "id": "3000",
+      "id": 6,
       "name": "Absorption",
       "categories": [
         "target"
@@ -798,8 +478,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Muzan Kibutsuji"
+        {
+          "characterid": 5,
+          "name": "Muzan Kibutsuji"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -807,7 +489,7 @@
       "cooldown": 0
     },
     {
-      "id": "3001",
+      "id": 7,
       "name": "Shockwave",
       "categories": [
         "target"
@@ -831,10 +513,14 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Muzan Kibutsuji",
-        "2",
-        "Akaza"
+        {
+          "characterid": 3,
+          "name": "Akaza"
+        },
+        {
+          "characterid": 5,
+          "name": "Muzan Kibutsuji"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -842,7 +528,7 @@
       "cooldown": 0
     },
     {
-      "id": "3002",
+      "id": 8,
       "name": "Black Blood Bambles",
       "categories": [
         "target"
@@ -866,8 +552,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Muzan Kibutsuji"
+        {
+          "characterid": 5,
+          "name": "Muzan Kibutsuji"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -875,7 +563,7 @@
       "cooldown": 0
     },
     {
-      "id": "3002",
+      "id": 9,
       "name": "Flesh & Bone Whips",
       "categories": [
         "target"
@@ -911,8 +599,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Muzan Kibutsuji"
+        {
+          "characterid": 5,
+          "name": "Muzan Kibutsuji"
+        }
       ],
       "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
       "createdAt": "2025-08-06T14:10:31.083Z",
@@ -920,7 +610,7 @@
       "cooldown": 0
     },
     {
-      "id": "cmdzm57nj0001di0sehi81xnu",
+      "id": 10,
       "name": "Lapse: Blue",
       "categories": [
         "target"
@@ -935,7 +625,7 @@
       "accuracy": 100,
       "healamount": 0,
       "targetTypes": [
-        "protection"
+        "single"
       ],
       "duration": 1,
       "moveType": "special",
@@ -944,8 +634,10 @@
       "moveSound": "",
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Satoru Gojo"
+        {
+          "characterid": 4,
+          "name": "Satoru Gojo"
+        }
       ],
       "description": "A powerful attraction-based technique that creates a vacuum by pulling matter together, crushing anything caught in its path.",
       "createdAt": "2025-08-06T06:54:51.391Z",
@@ -953,7 +645,7 @@
       "cooldown": 0
     },
     {
-      "id": "cme043mkd0001di4sw135d0x7",
+      "id": 11,
       "name": "BDA: Black Blood Sickle",
       "categories": [
         "target",
@@ -985,17 +677,14 @@
       "exceptionHandler": null,
       "moveSound": null,
       "animation": null,
-      "relatedCharacters": [
-        "5",
-        "Muzan Kibutsuji"
-      ],
+      "relatedCharacters": [],
       "description": "Muzan slashes with hardened, bladed tendrils of blood, damaging two targets and inflicting a bleeding effect over time.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0
     },
     {
-      "id": "cme043mkc0000di4sq8qp96j5",
+      "id": 12,
       "name": "Rapid Cell Division",
       "categories": [
         "target"
@@ -1029,17 +718,14 @@
       "exceptionHandler": null,
       "moveSound": null,
       "animation": null,
-      "relatedCharacters": [
-        "5",
-        "Muzan Kibutsuji"
-      ],
+      "relatedCharacters": [],
       "description": "Muzan accelerates his regeneration by rapidly dividing cells, healing himself and temporarily boosting his speed.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0
     },
     {
-      "id": "cme0316ft0000dil4y6ja3btx",
+      "id": 13,
       "name": "BDA: Flesh Whips",
       "categories": [
         "target"
@@ -1070,17 +756,14 @@
       "exceptionHandler": null,
       "moveSound": "compass_needle.mp3",
       "animation": null,
-      "relatedCharacters": [
-        "5",
-        "Muzan Kibutsuji"
-      ],
+      "relatedCharacters": [],
       "description": "Muzan lashes out with whip-like appendages made from his flesh, dealing heavy damage and reducing the target's defenses.",
       "createdAt": "2025-08-06T14:47:36.665Z",
       "updatedAt": "2025-08-06T14:47:36.665Z",
       "cooldown": 0
     },
     {
-      "id": "cme01v3uu0000dic00wtpjqns",
+      "id": 14,
       "name": "Air Type",
       "categories": [
         "target"
@@ -1104,8 +787,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "2",
-        "Akaza"
+        {
+          "characterid": 3,
+          "name": "Akaza"
+        }
       ],
       "description": "Akaza strikes the air with such force that shockwaves ripple outward, damaging all opponents in range.",
       "createdAt": "2025-08-06T14:14:53.766Z",
@@ -1113,43 +798,7 @@
       "cooldown": 0
     },
     {
-      "id": "cme04isbs0000dim0n6yfvjb0",
-      "name": "Poisoned Blood Sickles",
-      "categories": [
-        "target"
-      ],
-      "roles": [
-        "damage",
-        "support"
-      ],
-      "effects": [
-        "debuff"
-      ],
-      "affectedStats": [],
-      "affectedStats2": [],
-      "power": 55,
-      "accuracy": 95,
-      "healamount": 0,
-      "targetTypes": [
-        "single"
-      ],
-      "duration": 3,
-      "moveType": "physical",
-      "contact": true,
-      "exceptionHandler": null,
-      "moveSound": "compass_needle.mp3",
-      "animation": null,
-      "relatedCharacters": [
-        "7",
-        "Gyutaro"
-      ],
-      "description": "Gyutaro launches his blood-dripping sickles at an opponent, dealing damage and poisoning them for several turns.",
-      "createdAt": "2025-08-06T15:29:17.800Z",
-      "updatedAt": "2025-08-06T15:29:17.800Z",
-      "cooldown": 0
-    },
-    {
-      "id": "cmdzm57nk0003di0s2cdp5hnr",
+      "id": 15,
       "name": "Infinite Void",
       "categories": [
         "domain"
@@ -1196,8 +845,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Satoru Gojo"
+        {
+          "characterid": 4,
+          "name": "Satoru Gojo"
+        }
       ],
       "description": "Gojo's Domain Expansion that overwhelms opponents' senses, drastically reducing their ability to act effectively.",
       "createdAt": "2025-08-06T06:54:51.391Z",
@@ -1205,124 +856,7 @@
       "cooldown": 3
     },
     {
-      "id": "cme04isbs0001dim00m1fy2tg",
-      "name": "BDA: Flying Blood Sickles",
-      "categories": [
-        "target"
-      ],
-      "roles": [
-        "damage"
-      ],
-      "effects": [],
-      "affectedStats": [],
-      "affectedStats2": [],
-      "power": 80,
-      "accuracy": 90,
-      "healamount": 0,
-      "targetTypes": [
-        "double"
-      ],
-      "duration": 1,
-      "moveType": "special",
-      "contact": false,
-      "exceptionHandler": null,
-      "moveSound": null,
-      "animation": null,
-      "relatedCharacters": [
-        "7",
-        "Gyutaro"
-      ],
-      "description": "Gyutaro hurls his spinning blood sickles toward multiple targets, cutting through two enemies at once.",
-      "createdAt": "2025-08-06T15:29:17.800Z",
-      "updatedAt": "2025-08-06T15:29:17.800Z",
-      "cooldown": 0
-    },
-    {
-      "id": "cme04uz320001dig8jkjq8hjv",
-      "name": "Cursed Blood Mist",
-      "categories": [
-        "target"
-      ],
-      "roles": [
-        "support"
-      ],
-      "effects": [
-        "debuff"
-      ],
-      "affectedStats": [
-        {
-          "stat": "hp",
-          "stage": -1
-        }
-      ],
-      "affectedStats2": [],
-      "power": 0,
-      "accuracy": 100,
-      "healamount": 0,
-      "targetTypes": [
-        "all"
-      ],
-      "duration": 3,
-      "moveType": "special",
-      "contact": false,
-      "exceptionHandler": null,
-      "moveSound": null,
-      "animation": null,
-      "relatedCharacters": [
-        "7",
-        "Gyutaro"
-      ],
-      "description": "Gyutaro releases a toxic mist of his blood across the battlefield, poisoning all enemies and lowering their attack power.",
-      "createdAt": "2025-08-06T15:38:46.430Z",
-      "updatedAt": "2025-08-06T15:38:46.430Z",
-      "cooldown": 0
-    },
-    {
-      "id": "cme04uz320000dig8su56px6n",
-      "name": "Contorted Dodge",
-      "categories": [
-        "target"
-      ],
-      "roles": [
-        "support"
-      ],
-      "effects": [
-        "buff"
-      ],
-      "affectedStats": [
-        {
-          "stat": "speed",
-          "stage": 1
-        },
-        {
-          "stat": "defense",
-          "stage": 1
-        }
-      ],
-      "affectedStats2": [],
-      "power": 0,
-      "accuracy": 95,
-      "healamount": 0,
-      "targetTypes": [
-        "self"
-      ],
-      "duration": 1,
-      "moveType": "special",
-      "contact": false,
-      "exceptionHandler": null,
-      "moveSound": null,
-      "animation": null,
-      "relatedCharacters": [
-        "7",
-        "Gyutaro"
-      ],
-      "description": "Using his unnaturally flexible body, increasing his speed and defense for a short time.",
-      "createdAt": "2025-08-06T15:38:46.430Z",
-      "updatedAt": "2025-08-06T15:38:46.430Z",
-      "cooldown": 0
-    },
-    {
-      "id": "cme043mkd0002di4su7sz5s1s",
+      "id": 16,
       "name": "Thousand-Hand Strike",
       "categories": [
         "target"
@@ -1345,17 +879,14 @@
       "exceptionHandler": null,
       "moveSound": null,
       "animation": null,
-      "relatedCharacters": [
-        "5",
-        "Muzan Kibutsuji"
-      ],
+      "relatedCharacters": [],
       "description": "Using countless extending arms, Muzan strikes every enemy in range with terrifying speed and precision.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0
     },
     {
-      "id": "cmdzm57nj0000di0ssrnnncrx",
+      "id": 17,
       "name": "Hollow Purple",
       "categories": [
         "target"
@@ -1379,8 +910,10 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Satoru Gojo"
+        {
+          "characterid": 4,
+          "name": "Satoru Gojo"
+        }
       ],
       "description": "A devastating technique created by combining Lapse: Blue and Reversal: Red, erasing everything in its path with immense destructive energy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
@@ -1388,7 +921,7 @@
       "cooldown": 0
     },
     {
-      "id": "cme01brrd0000dicghdza3f5p",
+      "id": 18,
       "name": "Compass Needle",
       "categories": [
         "target"
@@ -1423,8 +956,10 @@
       "moveSound": "compass_needle.mp3",
       "animation": null,
       "relatedCharacters": [
-        "2",
-        "Akaza"
+        {
+          "characterid": 3,
+          "name": "Akaza"
+        }
       ],
       "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow.",
       "createdAt": "2025-08-06T13:59:51.622Z",
@@ -1432,7 +967,7 @@
       "cooldown": 0
     },
     {
-      "id": "cmdzm57nk0002di0slxflkwps",
+      "id": 19,
       "name": "Reversal: Red",
       "categories": [
         "target"
@@ -1458,8 +993,10 @@
       "moveSound": "compass_needle.mp3",
       "animation": null,
       "relatedCharacters": [
-        "1",
-        "Satoru Gojo"
+        {
+          "characterid": 4,
+          "name": "Satoru Gojo"
+        }
       ],
       "description": "A repulsion-based technique that releases explosive force, sending everything away with overwhelming destructive energy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
@@ -1467,7 +1004,7 @@
       "cooldown": 0
     },
     {
-      "id": "cme01h2hp0000dinof5y44r2g",
+      "id": 20,
       "name": "Annihilation Type",
       "categories": [
         "target"
@@ -1491,12 +1028,200 @@
       "moveSound": "annihilation_type.mp3",
       "animation": null,
       "relatedCharacters": [
-        "2",
-        "Akaza"
+        {
+          "characterid": 3,
+          "name": "Akaza"
+        }
       ],
       "description": "A straight and overwhelming punch infused with destructive energy, meant to annihilate the opponent with raw force.",
       "createdAt": "2025-08-06T14:03:58.813Z",
       "updatedAt": "2025-08-06T14:03:58.813Z",
+      "cooldown": 0
+    },
+    {
+      "id": 21,
+      "name": "Shadow Extraction",
+      "categories": [
+        "exception"
+      ],
+      "roles": [],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "category": "EXCEPTION",
+      "target": "SINGLE",
+      "accuracy": 50,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        }
+      ],
+      "description": "50% chance to revive one fainted fighter from either team, on the field or bench, with 30% of its maximum HP. A successful revival starts a 3-turn cooldown.",
+      "createdAt": "2025-08-06T06:54:51.391Z",
+      "updatedAt": "2025-08-06T06:54:51.391Z",
+      "cooldown": 3
+    },
+    {
+      "id": 22,
+      "name": "Dragon's Fear",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "support"
+      ],
+      "effects": [
+        "debuff"
+      ],
+      "affectedStats": [
+        {
+          "stat": "attack",
+          "stage": -1
+        }
+      ],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 95,
+      "healamount": 0,
+      "targetTypes": [
+        "select"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        }
+      ],
+      "description": "Unleashes a terrifying roar that paralyzes and intimidates foes.",
+      "cooldown": 1
+    },
+    {
+      "id": 23,
+      "name": "Stealth",
+      "categories": [
+        "protection"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [
+        "buff"
+      ],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat": "evasion",
+          "stage": 1
+        }
+      ],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 95,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        }
+      ],
+      "description": "Masks his physical and magical presence so enemies cannot detect him.",
+      "cooldown": 0
+    },
+    {
+      "id": 24,
+      "name": "Dagger Rush",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 80,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "physical",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        }
+      ],
+      "description": " Delivers high-damage critical strikes and rapid blade attacks",
+      "cooldown": 0
+    },
+    {
+      "id": 25,
+      "name": "Mutilate",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 70,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "double"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 1,
+          "name": "Sung Jinwoo"
+        }
+      ],
+      "description": "unleashes an ultra-fast flurry of chained slashes aimed directly at an enemy's vital points to tear them apart",
       "cooldown": 0
     }
   ]

@@ -5,7 +5,7 @@
 
 import { BattleCard, Move } from "../types";
 import { hasCardAbility } from "./abilities";
-import { getStatValue } from "./statStages";
+import { BATTLE_LEVEL, getStatValue } from "./statStages";
 
 export type DamageCalculationResult = {
   damage: number;
@@ -32,64 +32,31 @@ export function calculateDamage(
   attacker: BattleCard,
   defender: BattleCard,
   move: Move,
-  isCritical: boolean
+  isCritical: boolean,
+  spread = false,
+  roll = 85 + Math.floor(Math.random() * 16)
 ): number {
-  if (move.power <= 0 || move.category === "STATUS") {
-    return 0;
-  }
+  if (move.power <= 0 || move.category === "STATUS") return 0;
 
-  const attackerBase = attacker.character.baseStats ?? attacker.character.stats ?? {
-    hp: 100,
-    attack: 50,
-    defense: 50,
-    speed: 50,
-  };
-  const defenderBase = defender.character.baseStats ?? defender.character.stats ?? {
-    hp: 100,
-    attack: 50,
-    defense: 50,
-    speed: 50,
-  };
+  const offense = attacker.character.baseStats ?? attacker.character.stats!;
+  const defense = defender.character.baseStats ?? defender.character.stats!;
+  const special = move.moveType === "special";
+  const attackBase = special ? offense.spAttack ?? offense.attack : offense.attack;
+  const defenseBase = special ? defense.spDefense ?? defense.defense : defense.defense;
+  const attackStage = special ? attacker.statStages.spAttack ?? 0 : attacker.statStages.attack;
+  const defenseStage = special ? defender.statStages.spDefense ?? 0 : defender.statStages.defense;
+  const atk = getStatValue(attackBase, isCritical ? Math.max(0, attackStage) : attackStage);
+  const def = getStatValue(defenseBase, isCritical ? Math.min(0, defenseStage) : defenseStage);
 
-  // On a critical hit (Gen 3+): ignore attacker's negative attack stages
-  // and defender's positive defense stages.
-  const atkStage = isCritical
-    ? Math.max(0, attacker.statStages.attack)
-    : attacker.statStages.attack;
-  const defStage = isCritical
-    ? Math.min(0, defender.statStages.defense)
-    : defender.statStages.defense;
-
-  let attackStat = getStatValue(attackerBase.attack, atkStage);
-  const defenseStat = Math.max(1, getStatValue(defenderBase.defense, defStage));
-
-  // Burn halves physical attack damage (unless Guts-like ability is added later)
-  if (move.moveType === "physical" && attacker.status === "burn") {
-    attackStat = Math.max(1, Math.floor(attackStat * 0.5));
-  }
-
-  // Flash Fire boosts fire moves by 1.5x when active
-  let power = move.power;
-  if (attacker.flashFireActive && move.element === "fire") {
-    power = Math.floor(power * 1.5);
-  }
-
-  // Core damage formula scaled for card HP (~80–120 HP)
-  let damage = Math.floor(((attackStat / defenseStat) * power) / 5) + 2;
-
-  // Critical hit: 2x in Gen 3
-  if (isCritical) {
-    damage = Math.floor(damage * 2);
-  }
-
-  // Random variance: 85% to 100% (just like Pokémon)
-  const variance = (85 + Math.floor(Math.random() * 16)) / 100;
-  damage = Math.floor(damage * variance);
-
-  // Limitless (Satoru Gojo): takes 80% less damage from contact moves
-  if (move.contact && hasCardAbility(defender, "limitless")) {
-    damage = Math.max(1, Math.floor(damage * 0.2));
-  }
-
+  // Emerald applies burn and spread penalties before the flat bonus and critical.
+  const factor = Math.floor(2 * BATTLE_LEVEL / 5) + 2;
+  let damage = Math.floor(Math.floor(factor * move.power * atk / def) / 50);
+  if (!special && attacker.status === "burn") damage = Math.floor(damage / 2);
+  if (spread) damage = Math.floor(damage / 2);
+  if (!special) damage = Math.max(1, damage);
+  if (attacker.flashFireActive && move.element === "fire") damage = Math.floor(damage * 3 / 2);
+  damage = (damage + 2) * (isCritical ? 2 : 1);
+  damage = Math.floor(damage * roll / 100);
+  if (move.contact && hasCardAbility(defender, "limitless")) damage = Math.floor(damage / 5);
   return Math.max(1, damage);
 }

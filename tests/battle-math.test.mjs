@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { calculateDamage } from "../socket-server/src/battleEngine/damage.ts";
+import { ensureBattleCard, processTurn, replaceFainted, replacementSlots } from "../socket-server/src/battleEngine/engine.ts";
+import { applyStatStage, battleStats, getStatValue, hitChance, recalcCurrentStats } from "../socket-server/src/battleEngine/statStages.ts";
+import { getLocalCharacters } from "../lib/localDb.ts";
+
+function fighter(player, hp = 200) {
+  const stats = { hp: 200, attack: 100, defense: 100, speed: 100, spAttack: 150, spDefense: 100 };
+  return ensureBattleCard({
+    player, deckid: player, currentHP: hp, maxHP: 200,
+    character: { name: player, stats, abilities: [] },
+  });
+}
+
+const move = { name: "Test", category: "DAMAGE", power: 70, accuracy: 100, moveType: "physical" };
+
+test("level 50 attributes and all thirteen stage ratios", () => {
+  const stats = battleStats({ hp: 106, attack: 110, defense: 90, speed: 130, spAttack: 154, spDefense: 90 });
+  assert.deepEqual(stats, { hp: 181, attack: 130, defense: 110, speed: 150, spAttack: 174, spDefense: 110 });
+  assert.deepEqual(Array.from({ length: 13 }, (_, i) => getStatValue(100, i - 6)),
+    [25, 28, 33, 40, 50, 66, 100, 150, 200, 250, 300, 350, 400]);
+  const card = fighter("Player 1");
+  card.statStages.speed = 5;
+  assert.equal(applyStatStage(card.statStages, "speed", 2).actualChange, 1);
+  card.status = "paralysis";
+  assert.equal(recalcCurrentStats(card).speed, 87);
+});
+
+test("70 power at level 50, independent special stages, spread, burn and criticals", () => {
+  const a = fighter("Player 1"), b = fighter("Player 2");
+  const hit = (crit = false, spread = false, roll = 100) => calculateDamage(a, b, move, crit, spread, roll);
+  assert.equal(hit(), 32);
+  assert.equal(hit(false, false, 85), 27);
+  assert.equal(hit(false, true), 17);
+  a.statStages.attack = 1;
+  assert.equal(hit(), 48);
+  a.statStages.attack = -1;
+  b.statStages.defense = 1;
+  assert.equal(hit(), 15);
+  assert.equal(hit(true), 64);
+  assert.equal(calculateDamage(a, b, { ...move, moveType: "special" }, false, false, 100), 48);
+  a.status = "burn";
+  assert.equal(hit(true), 34);
+});
+
+test("drain uses actual HP removed and stops at full HP", () => {
+  for (const hp of [150, 199]) {
+    const a = fighter("Player 1", hp), b = fighter("Player 2", 10);
+    const { newState } = processTurn({ player1Deck: [a], player2Deck: [b], round: 1 }, [{
+      deckid: a.deckid, player: a.player, targets: [{ player: b.player, targetIndex: 0, deckid: b.deckid }],
+      move: { ...move, effects: [{ type: "HEAL", chance: 100, target: "SELF" }] },
+    }]);
+    assert.equal(newState.player1Deck[0].currentStats.hp, Math.min(hp + 5, 200));
+    assert.equal(newState.player2Deck[0].currentStats.hp, 0);
+  }
+});
+
+test("every assigned move has a selectable target and resolves with its saved definition", () => {
+  for (const character of getLocalCharacters()) {
+    for (const attack of character.movePool) {
+      const a = ensureBattleCard({ character, player: "Player 1", deckid: "user", maxHP: character.stats.hp });
+      const b = fighter("Player 2");
+      assert.ok(attack.targetTypes.some(type => ["single", "double", "select", "all", "self"].includes(type)), attack.name);
+      const target = attack.targetTypes.includes("self") ? a : b;
+      const { newState } = processTurn({ player1Deck: [a], player2Deck: [b], round: 1 }, [{
+        deckid: a.deckid, player: a.player, move: attack, targets: [{ player: target.player, targetIndex: 0, deckid: target.deckid }],
+      }]);
+      for (const card of [...newState.player1Deck, ...newState.player2Deck]) {
+        assert.ok(card.currentHP >= 0 && card.currentHP <= card.maxHP);
+        assert.equal(card.currentHP, card.currentStats.hp);
+      }
+    }
+  }
+});
+
+test("self buffs apply once and a wounded ally receives only its missing HP", () => {
+  const a = fighter("Player 1", 150), ally = fighter("Player 1", 193), b = fighter("Player 2");
+  ally.deckid = "ally";
+  const result = processTurn({ player1Deck: [a, ally], player2Deck: [b], round: 1 }, [{
+    deckid: a.deckid, player: a.player, targets: [{ player: b.player, targetIndex: 0, deckid: b.deckid }],
+    move: { ...move, roles: ["selfheal", "healpartymember", "selfsupport"], healAmount: 40,
+      selfeffects: [{ stat: "speed", stage: 1 }] },
+  }]);
+  assert.equal(result.newState.player1Deck[0].currentHP, 190);
+  assert.equal(result.newState.player1Deck[1].currentHP, 200);
+  assert.equal(result.newState.player1Deck[0].currentStats.speed, 150);
+  assert.ok(result.log.some(e => e.message.includes("recovered 7 HP")));
+});
+
+test("double knockouts require exactly the healthy reserves and do not consume the next turn", () => {
+  const team = (player, health) => health.map((hp,i) => ({
+    ...fighter(player, hp), deckid: player + i, status: i < 2 ? "poison" : undefined,
+  }));
+  const { newState: waiting } = processTurn({
+    player1Deck: team("A",[1,1,84,70]), player2Deck: team("B",[1,1,0,64]), round: 1,
+  }, []);
+  assert.equal(waiting.phase, "REPLACING");
+  assert.deepEqual(replacementSlots(waiting.player1Deck), [0,1]);
+  assert.deepEqual(replacementSlots(waiting.player2Deck), [0]);
+  for (const invalid of [[], ["A2"], ["A2","A2"], ["A0","A2"], ["B3","A2"]]) {
+    assert.throws(() => replaceFainted(waiting, invalid, ["B3"]));
+  }
+  const { newState: ready } = replaceFainted(waiting, ["A3","A2"], ["B3"]);
+  assert.equal(ready.round, 2);
+  assert.equal(ready.phase, "SELECTING");
+  assert.deepEqual(ready.player1Deck.map(c => c.currentHP), [70,84,0,0]);
+  assert.deepEqual(ready.player2Deck.map(c => c.currentHP), [64,0,0,0]);
+  assert.equal(processTurn(ready, []).newState.phase, "SELECTING");
+  assert.equal(processTurn({ ...ready, player2Deck: team("B",[1,1,0,0]) }, []).newState.phase, "GAME_OVER");
+});
+
+test("Shadow Extraction rolls once for a single fainted fighter on either field or bench", t => {
+  const jinwoo = getLocalCharacters().find(c => c.name === "Sung Jinwoo");
+  const extraction = jinwoo.movePool.find(m => m.id === 21);
+  assert.equal(extraction.category, "EXCEPTION");
+  assert.deepEqual(extraction.targetTypes, ["single"]);
+  assert.equal(extraction.accuracy, 50);
+  assert.equal(extraction.cooldown, 3);
+  let roll = 0.49999;
+  t.mock.method(Math, "random", () => roll);
+  const actor = fighter("Player 1");
+  actor.character.movePool = [extraction];
+  const fallen = { ...fighter("Player 1", 0), maxHP: 181, deckid: "fallen", status: "poison" };
+  const enemy = { ...fighter("Player 2", 0), deckid: "enemy" };
+  const target = { player: actor.player, deckid: "fallen", targetIndex: 1 };
+  const opponent = { player: enemy.player, deckid: enemy.deckid, targetIndex: 1 };
+  function cast(targets, bench = false, move = extraction) {
+    const partner = { ...fighter("Player 1"), deckid: "partner" };
+    const rival = { ...fighter("Player 2"), deckid: "rival" };
+    return processTurn({
+      round: 1,
+      player1Deck: bench ? [actor, partner, fallen] : [actor, fallen],
+      player2Deck: bench ? [fighter("Player 2"), rival, enemy] : [fighter("Player 2"), enemy],
+    }, [{ player: actor.player, deckid: actor.deckid, move, targets }]);
+  }
+  const { newState, log } = cast([target]);
+  assert.equal(newState.player1Deck[1].currentHP, 54);
+  assert.equal(newState.player1Deck[1].currentStats.hp, 54);
+  assert.equal(newState.faintedPlayer1.fallen, false);
+  assert.deepEqual(log.find(entry => entry.hpUpdates).hpUpdates, [{ deckid: "fallen", currentHP: 54 }]);
+  const revived = cast([opponent]).newState;
+  assert.equal(revived.player2Deck[1].currentHP, 60);
+  assert.equal(revived.faintedPlayer2.enemy, false);
+  assert.equal(revived.player1Deck[1].currentHP, 0);
+  for (const ref of [target, opponent]) {
+    const stale = cast([ref], true);
+    assert.ok(stale.log.some(e => e.type === "miss"));
+    const result = cast([{ ...ref, targetIndex: 2 }], true);
+    assert.equal(result.newState.player1Deck[2].currentHP, ref === target ? 54 : 0);
+    assert.equal(result.newState.player2Deck[2].currentHP, ref === opponent ? 60 : 0);
+    assert.equal(result.newState.phase, "SELECTING");
+  }
+  for (const targets of [[], [target,opponent], [{ ...target, player: "Player 2" }],
+    [{ ...opponent, deckid: "Player 2", targetIndex: 0 }]]) {
+    assert.ok(cast(targets).log.some(e => e.type === "miss"));
+  }
+  const unknown = cast([{ player: "Player 2", deckid: "Player 2", targetIndex: 0 }], undefined,
+    { ...extraction, id: 999, power: 999 });
+  assert.equal(unknown.newState.player2Deck[0].currentHP, 200);
+  assert.equal(newState.player1Deck[0].moveCooldowns[extraction.name], 3);
+  roll = 0.5;
+  const miss = cast([target], false, { ...extraction, accuracy: 100, cooldown: 0 });
+  assert.equal(miss.newState.player1Deck[1].currentHP, 0);
+  assert.ok(miss.log.some(e => e.type === "miss"));
+  roll = 0;
+  assert.equal(miss.newState.player1Deck[0].moveCooldowns[extraction.name], undefined);
+  const retry = { player: actor.player, deckid: actor.deckid, move: extraction, targets: [target] };
+  let state = processTurn(miss.newState, [retry]).newState;
+  assert.equal(state.player1Deck[1].currentHP, 54);
+  retry.targets = [opponent];
+  for (const remaining of [3, 2, 1]) {
+    assert.equal(state.player1Deck[0].moveCooldowns[extraction.name], remaining);
+    state = processTurn(state, [retry]).newState;
+    assert.equal(state.player2Deck[1].currentHP, 0);
+  }
+  assert.equal(processTurn(state, [retry]).newState.player2Deck[1].currentHP, 60);
+});
+
+test("regular moves start cooldown only when at least one target is hit", t => {
+  const actor = fighter("Player 1");
+  const enemies = [fighter("Player 2"), { ...fighter("Player 2"), deckid: "other" }];
+  const start = { player1Deck: [actor], player2Deck: enemies, round: 1 };
+  const targets = enemies.map(({ player, deckid }, targetIndex) => ({ player, deckid, targetIndex }));
+  const action = { player: actor.player, deckid: actor.deckid, targets,
+    move: { ...move, accuracy: 50, cooldown: 2, target: "DOUBLE" } };
+  const rng = t.mock.method(Math, "random", () => 0.8);
+  const missed = processTurn(start, [action]);
+  assert.equal(missed.log.filter(e => e.type === "miss").length, 2);
+  assert.equal(missed.newState.player1Deck[0].moveCooldowns[move.name], undefined);
+  // Miss the first enemy and hit the second.
+  rng.mock.mockImplementationOnce(() => 0.1, rng.mock.callCount() + 2);
+  const partial = processTurn(missed.newState, [action]).newState;
+  assert.equal(partial.player2Deck[0].currentHP, 200);
+  assert.ok(partial.player2Deck[1].currentHP < 200);
+  assert.equal(partial.player1Deck[0].moveCooldowns[move.name], 2);
+
+  const status = { ...action, targets: [targets[0]], move: { ...action.move, power: 0, category: "STATUS" } };
+  const failed = processTurn(start, [status]).newState;
+  assert.equal(failed.player1Deck[0].moveCooldowns[move.name], undefined);
+  rng.mock.mockImplementation(() => 0.1);
+  assert.equal(processTurn(failed, [status]).newState.player1Deck[0].moveCooldowns[move.name], 2);
+});
+
+test("Emerald hit rates use the net stage, integer rounding, caps and always-hit rule", () => {
+  assert.deepEqual(Array.from({ length: 13 }, (_, i) => hitChance(30, i - 6, 0)),
+    [9, 10, 12, 15, 18, 22, 30, 39, 49, 60, 69, 79, 90]);
+  assert.equal(hitChance(90, 0, 1), 67);
+  assert.equal(hitChance(90, 0, -1), 100);
+  assert.equal(hitChance(90, -3, -3), 90);
+  assert.equal(hitChance(90, -6, 6), 29);
+  assert.equal(hitChance(30, 6, -6), 90);
+  assert.equal(hitChance(0, -6, 6), 100);
+});
+
+test("selected targets lose evasion on a hit, affecting subsequent attacks until switched out", t => {
+  const actor = fighter("Player 1");
+  const enemy = fighter("Player 2");
+  const other = { ...fighter("Player 2"), deckid: "other" };
+  const reserve = { ...fighter("Player 2"), deckid: "reserve" };
+  const start = { round: 1, player1Deck: [actor], player2Deck: [enemy, other, reserve] };
+  const action = {
+    player: actor.player, deckid: actor.deckid,
+    targets: [{ player: enemy.player, targetIndex: 0, deckid: enemy.deckid }],
+    move: { name: "Evasion drop", power: 0, accuracy: 90, roles: ["support"], targetTypes: ["select"],
+      affectedStats: [{ stat: "evasion", stage: -1 }] },
+  };
+  let roll = 0.9;
+  t.mock.method(Math, "random", () => roll);
+  assert.equal(processTurn(start, [action]).newState.player2Deck[0].statStages.evasiveness, 0);
+  roll = 0.899;
+  const hit = processTurn(start, [action]).newState;
+  assert.equal(hit.player2Deck[0].statStages.evasiveness, -1);
+  assert.equal(hit.player2Deck[1].statStages.evasiveness, 0);
+  assert.equal(hit.player2Deck[0].currentHP, 200);
+  roll = 0.99;
+  const follow = { ...action, move: { ...move, accuracy: 90 } };
+  assert.ok(processTurn(hit, [follow]).newState.player2Deck[0].currentHP < 200);
+  action.move.affectedStats[0].stat = "evasiveness";
+  const twice = processTurn(hit, [action]).newState;
+  assert.equal(twice.player2Deck[0].statStages.evasiveness, -2);
+  twice.player2Deck[0].statStages.accuracy = 3;
+  const switched = processTurn(twice, [{ actionType: "swap", deckid: enemy.deckid, player: enemy.player,
+    swapTarget: { activeIndex: 0, benchDeckid: reserve.deckid, benchIndex: 0 } }]).newState;
+  assert.equal(switched.player2Deck[2].statStages.evasiveness, 0);
+  assert.equal(switched.player2Deck[2].statStages.accuracy, 0);
+});
+
+test("Sung Jinwoo's saved Stealth raises only his evasion and makes an incoming attack miss", t => {
+  const character = getLocalCharacters().find(c => c.name === "Sung Jinwoo");
+  const stealth = character.movePool.find(m => m.id === 23);
+  assert.deepEqual(stealth.targetTypes, ["self"]);
+  const jinwoo = ensureBattleCard({ character, player: "Player 1", deckid: "jinwoo", maxHP: character.stats.hp });
+  const ally = fighter("Player 1");
+  const enemy = fighter("Player 2");
+  const start = { round: 1, player1Deck: [jinwoo, ally], player2Deck: [enemy] };
+  const targets = [{ deckid: jinwoo.deckid, player: jinwoo.player, targetIndex: 0 }];
+  const cast = { deckid: jinwoo.deckid, player: jinwoo.player, move: stealth, targets };
+  const attack = { deckid: enemy.deckid, player: enemy.player, move, targets };
+  let roll = 0.8;
+  t.mock.method(Math, "random", () => roll);
+  assert.ok(processTurn(start, [attack]).newState.player1Deck[0].currentHP < jinwoo.maxHP);
+  const { newState } = processTurn(start, [cast, attack]);
+  assert.equal(newState.player1Deck[0].statStages.evasiveness, 1);
+  assert.equal(newState.player1Deck[0].currentHP, jinwoo.maxHP);
+  assert.equal(newState.player1Deck[1].statStages.evasiveness, 0);
+  assert.equal(newState.player2Deck[0].statStages.evasiveness, 0);
+  roll = 0.95;
+  assert.equal(processTurn(start, [cast]).newState.player1Deck[0].statStages.evasiveness, 0);
+  roll = 0.1;
+  const mixed = { ...stealth, roles: ["selfsupport", "supportpartymember"],
+    selfeffects: [{ stat: "speed", stage: 1 }] };
+  const team = processTurn(start, [{ ...cast, move: mixed }]).newState.player1Deck;
+  assert.equal(team[0].statStages.speed, 1);
+  assert.equal(team[0].statStages.evasiveness, 0);
+  assert.equal(team[1].statStages.evasiveness, 1);
+});

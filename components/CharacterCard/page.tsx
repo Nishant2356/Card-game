@@ -14,7 +14,7 @@ type Character = {
   title: string;
   universe: string;
   image: string;
-  stats: { hp: number; attack: number; defense: number; speed: number };
+  stats: { spAttack: number; spDefense: number; hp: number; attack: number; defense: number; speed: number };
   movePool: Move[];
   abilities: Ability[];
   theme: { primaryColor: string; secondaryColor: string; borderColor: string; glowColor: string };
@@ -152,13 +152,13 @@ export default function CharacterCard({
               </div>
             )}
 
-            {/* Bottom Gradient Overlay with Name + Compact 4-Stat Strip */}
+            {/* Bottom Gradient Overlay with Name + Level 50 Stats */}
             <div className="relative z-10 pt-10 pb-2.5 px-2.5 bg-gradient-to-t from-black/95 via-black/80 to-transparent">
               <h3 className="text-center text-white font-extrabold text-xs tracking-wider uppercase leading-tight drop-shadow mb-2 line-clamp-2">
                 {character.name}
               </h3>
 
-              <div className="grid grid-cols-4 gap-1 border-t border-white/15 pt-1.5 text-center">
+              <div className="grid grid-cols-3 gap-1 border-t border-white/15 pt-1.5 text-center">
                 <div className="flex flex-col items-center">
                   <span className="flex items-center gap-0.5 text-[9px] text-white/60 font-semibold">
                     <Heart className="w-2.5 h-2.5 text-rose-400" /> HP
@@ -184,8 +184,16 @@ export default function CharacterCard({
                   </span>
                 </div>
                 <div className="flex flex-col items-center">
+                  <span className="text-[9px] text-orange-200 font-semibold">SpA</span>
+                  <span className="text-xs font-bold text-white leading-tight">{character.stats.spAttack}</span>
+                </div>
+                <div className="flex flex-col items-center">
+                  <span className="text-[9px] text-indigo-200 font-semibold">SpD</span>
+                  <span className="text-xs font-bold text-white leading-tight">{character.stats.spDefense}</span>
+                </div>
+                <div className="flex flex-col items-center">
                   <span className="flex items-center gap-0.5 text-[9px] text-white/60 font-semibold">
-                    <Zap className="w-2.5 h-2.5 text-emerald-400" /> SPD
+                    <Zap className="w-2.5 h-2.5 text-emerald-400" /> SPE
                   </span>
                   <span className="text-xs font-bold text-white leading-tight">
                     {character.stats?.speed ?? 0}

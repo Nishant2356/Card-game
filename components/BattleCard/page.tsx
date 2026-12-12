@@ -1,6 +1,6 @@
 "use client";
 
-import { Move, Character } from "@/app/types";
+import { Move, Character, type StatStages } from "@/app/types";
 import { useState } from "react";
 import { AiOutlineInfoCircle } from "react-icons/ai";
 import { RotateCw } from "lucide-react";
@@ -11,7 +11,7 @@ interface BattleCardProps {
   currentHP: number;
   maxHP: number;
   currentStats: { hp: number; attack: number; defense: number; speed: number };
-  statStages?: { hp?: number; attack?: number; defense?: number; speed?: number };
+  statStages?: Partial<StatStages>;
   moveCooldowns?: { [moveName: string]: number };
   selectedMoves?: Move[];
   onMoveSelect?: (move: Move | null) => void;
@@ -252,21 +252,22 @@ export default function BattleCard({
                 {character.name} — Stats
               </h2>
               {Object.entries(currentStats).map(([key, value]) => {
-                const stage = statStages?.[key as keyof typeof statStages] ?? 0;
+                const stage = statStages?.[key as keyof StatStages] ?? 0;
+                const label = key === "spAttack" ? "SpA" : key === "spDefense" ? "SpD" : key.toUpperCase();
                 const stageBadge = stage > 0 ? ` (+${stage})` : stage < 0 ? ` (${stage})` : "";
                 return (
                   <div
                     key={key}
-                    className="my-1.5 flex items-center justify-between gap-1.5"
+                    className="my-1 flex items-center justify-between gap-1"
                   >
                     <span className="font-bold text-[10px] w-12 text-white/80">
-                      {key.toUpperCase()}
+                      {label}
                     </span>
                     <div className="flex-1 bg-white/15 h-2 rounded-full overflow-hidden border border-white/10">
                       <div
                         className="h-full rounded-full"
                         style={{
-                          width: `${Math.min(100, Math.max(0, Number(value)))}%`,
+                          width: `${Math.min(100, Math.max(0, Number(value) * 100 / (key === "hp" ? maxHP : 275)))}%`,
                           background: `linear-gradient(90deg, ${theme.primaryColor}, ${theme.secondaryColor})`,
                         }}
                       />
@@ -282,6 +283,19 @@ export default function BattleCard({
                   </div>
                 );
               })}
+              <div className="flex justify-between gap-2 border-t border-white/15 pt-1 text-[10px] font-bold">
+                {(["accuracy", "evasiveness"] as const).map(key => {
+                  const stage = statStages?.[key] ?? 0;
+                  return (
+                    <span key={key} title={key}>
+                      {key === "accuracy" ? "ACC" : "EVA"}{" "}
+                      <span className={stage > 0 ? "text-emerald-400" : stage < 0 ? "text-rose-400" : "text-white/80"}>
+                        {stage > 0 ? "+" : ""}{stage}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

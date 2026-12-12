@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readBackupDb, writeBackupDb } from "@/lib/localDb";
+import { nextId, readBackupDb, writeBackupDb } from "@/lib/localDb";
 
 export async function GET() {
   const db = readBackupDb();
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     const moveEffects = Array.isArray(body.moveEffects) ? body.moveEffects : [];
 
     const newMove = {
-      id: `move_${Date.now()}`,
+      id: nextId(db.moves),
       name,
       categories: Array.isArray(body.categories) && body.categories.length > 0 ? body.categories : ["target"],
       roles: Array.isArray(body.roles) ? body.roles : [],
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
       exceptionHandler: body.exceptionHandler ? String(body.exceptionHandler).trim() : null,
       moveSound: body.moveSound ? String(body.moveSound).trim() : null,
       animation: body.animation ? String(body.animation).trim() : null,
-      relatedCharacters: Array.isArray(body.relatedCharacters) ? body.relatedCharacters : [],
+      relatedCharacters: [],
       description: body.description ? String(body.description).trim() : "",
       createdAt: now,
       updatedAt: now,

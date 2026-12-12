@@ -4,6 +4,9 @@ import { createServer } from "node:http";
 import { BattleLogEntry, Character, GameState, PlayerType, SelectedMove } from "./src/types";
 import {
   processTurn,
+  replaceFainted,
+  replacementSlots,
+  validReplacements,
   triggerBattleStartSwitchIns,
 } from "./src/battleEngine/engine";
 
@@ -24,6 +27,7 @@ interface Room {
     startsAt: number;
     endsAt: number;
   };
+  replacements: Partial<Record<PlayerType, string[]>>;
   pendingMoves: Partial<Record<PlayerType, SelectedMove[]>>;
 }
 
@@ -66,6 +70,7 @@ io.on("connection", (socket: Socket) => {
       players: [],
       roomPlayers: ["Player 2", "Player 1"],
       teams: [],
+      replacements: {},
       pendingMoves: {},
       state: {
         player1Deck: [],
@@ -153,8 +158,8 @@ io.on("connection", (socket: Socket) => {
       state: room.state,
       playback: room.playback && room.playback.endsAt > now ? room.playback : undefined,
       confirmed: {
-        "Player 1": !!room.pendingMoves["Player 1"],
-        "Player 2": !!room.pendingMoves["Player 2"],
+        "Player 1": !!room.pendingMoves["Player 1"] || !!room.replacements["Player 1"],
+        "Player 2": !!room.pendingMoves["Player 2"] || !!room.replacements["Player 2"],
       },
       serverTime: now,
     };
@@ -189,13 +194,39 @@ io.on("connection", (socket: Socket) => {
     publish(roomId, room, before, triggerBattleStartSwitchIns(before));
   });
 
+  socket.on("replaceFainted", ({ roomId, round, ids }: {
+    roomId: string; round: number; ids: string[];
+  }) => {
+    const room = rooms[roomId];
+    const role = room?.players.find(p => p.id === socket.id)?.player;
+    if (!role) return;
+    const state = room.state;
+    const deck = role === "Player 1" ? state.player1Deck : state.player2Deck;
+    if (state.phase !== "REPLACING" || round !== state.round ||
+        (room.playback?.endsAt ?? 0) > Date.now() || room.replacements[role] ||
+        !replacementSlots(deck).length || !validReplacements(deck, ids)) {
+      sendState(roomId, room);
+      return;
+    }
+    room.replacements[role] = ids;
+    const first = room.replacements["Player 1"] ?? [];
+    const second = room.replacements["Player 2"] ?? [];
+    if (!validReplacements(state.player1Deck, first) || !validReplacements(state.player2Deck, second)) {
+      sendState(roomId, room);
+      return;
+    }
+    const result = replaceFainted(state, first, second);
+    room.replacements = {};
+    publish(roomId, room, state, result);
+  });
+
   socket.on("playerConfirmMoves", ({ roomId, round, moves }: {
     roomId: string; round: number; moves: SelectedMove[];
   }) => {
     const room = rooms[roomId];
     const role = room?.players.find(p => p.id === socket.id)?.player;
     if (!room || !role) return;
-    if (!room.state.teamsLoaded || room.state.phase === "GAME_OVER" ||
+    if (!room.state.teamsLoaded || room.state.phase !== "SELECTING" ||
         round !== room.state.round || (room.playback?.endsAt ?? 0) > Date.now() ||
         room.pendingMoves[role] || !Array.isArray(moves)) {
       sendState(roomId, room);
@@ -203,7 +234,8 @@ io.on("connection", (socket: Socket) => {
     }
 
     const active = (role === "Player 1" ? room.state.player1Deck : room.state.player2Deck).slice(0, 2);
-    if (moves.some(move => move.player !== role || !active.some(card => card.deckid === move.deckid))) {
+    if (new Set(moves.map(move => move.deckid)).size !== moves.length ||
+        moves.some(move => move.player !== role || !active.some(card => card.deckid === move.deckid && card.currentStats.hp > 0))) {
       sendState(roomId, room);
       return;
     }

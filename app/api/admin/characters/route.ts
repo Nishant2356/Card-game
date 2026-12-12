@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readBackupDb, writeBackupDb } from "@/lib/localDb";
+import { nextId, resolvePool, readBackupDb, writeBackupDb } from "@/lib/localDb";
 
 export async function GET() {
   const db = readBackupDb();
@@ -22,26 +22,30 @@ export async function POST(req: Request) {
       );
     }
 
-    const maxId = db.characters.reduce(
-      (max: number, c: any) => (typeof c.id === "number" && c.id > max ? c.id : max),
-      0
-    );
+    const movePool = resolvePool(body.movePool ?? [], db.moves);
+    if (!movePool) return NextResponse.json({ error: "Unknown move" }, { status: 400 });
     const now = new Date().toISOString();
 
+    const stats = {
+      hp: Number(body.stats?.hp ?? 90),
+      attack: Number(body.stats?.attack ?? 80),
+      defense: Number(body.stats?.defense ?? 75),
+      spAttack: Number(body.stats?.spAttack ?? body.stats?.attack ?? 80),
+      spDefense: Number(body.stats?.spDefense ?? body.stats?.defense ?? 75),
+      speed: Number(body.stats?.speed ?? 85),
+    };
+    if (Object.values(stats).some(value => !Number.isInteger(value) || value < 1 || value > 255)) {
+      return NextResponse.json({ error: "Base stats must be integers from 1 to 255" }, { status: 400 });
+    }
     const newCharacter = {
-      id: maxId + 1,
+      id: nextId(db.characters),
       name,
       title: String(body.title || "Fighter").trim(),
       universe: String(body.universe || "Multiverse").trim(),
       image: String(body.image || "/images/landing-bg.png").trim(),
       description: String(body.description || "").trim(),
-      stats: {
-        hp: Number(body.stats?.hp ?? 90),
-        attack: Number(body.stats?.attack ?? 80),
-        defense: Number(body.stats?.defense ?? 75),
-        speed: Number(body.stats?.speed ?? 85),
-      },
-      movePool: Array.isArray(body.movePool) ? body.movePool : [],
+      stats,
+      movePool,
       abilities: Array.isArray(body.abilities) ? body.abilities : [],
       theme: {
         primaryColor: body.theme?.primaryColor || "#6366f1",
@@ -61,4 +65,17 @@ export async function POST(req: Request) {
     console.error("Failed to create character:", err);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
+}
+
+export async function PATCH(req: Request) {
+  const { id, movePool } = await req.json();
+  const db = readBackupDb();
+  const character = db.characters.find(c => c.id === id);
+  if (!character) return NextResponse.json({ error: "Character not found" }, { status: 404 });
+  const refs = resolvePool(movePool, db.moves);
+  if (!refs) return NextResponse.json({ error: "Invalid move pool" }, { status: 400 });
+  character.movePool = refs;
+  character.updatedAt = new Date().toISOString();
+  writeBackupDb(db);
+  return NextResponse.json(character);
 }

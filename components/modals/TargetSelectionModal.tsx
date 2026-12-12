@@ -42,7 +42,7 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="max-w-2xl w-full bg-gradient-to-b from-neutral-900 to-black p-6 rounded-2xl border border-white/10 shadow-2xl">
+      <div className="max-w-2xl max-h-[90dvh] overflow-y-auto w-full bg-gradient-to-b from-neutral-900 to-black p-6 rounded-2xl border border-white/10 shadow-2xl">
         <div className="flex items-center justify-between mb-5 gap-2">
           <h3 className="text-white text-lg font-bold">
             Select{" "}
@@ -102,7 +102,8 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
                       isMine ? "text-emerald-300/85" : "text-rose-300/85"
                     }`}
                   >
-                    {isMine ? "You" : "Opponent"}
+                    {isMine ? "Your team" : "Opponent"}
+                    {card.currentStats.hp === 0 && <span className="block">{card.activeIndex < 2 ? "Field" : "Bench"}</span>}
                   </div>
                 </div>
               );

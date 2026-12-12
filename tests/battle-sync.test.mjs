@@ -37,7 +37,7 @@ test("both players resolve one round despite delayed, repeated and interrupted d
     player, deckid: player, character: { name: player, stats, abilities: [] },
     currentStats: stats, maxHP: stats.hp,
   });
-  const snapshot = { player1Deck: [card("Player 1")], player2Deck: [card("Player 2")] };
+  const snapshot = { player1Deck: [card("Player 1")], player2Deck: [card("Player 2"), {...card("Player 2"), deckid:"partner"}, {...card("Player 2"), deckid:"reserve"}] };
   const initial = Promise.all(clients.map(c => once(c, "battleState")));
   host.emit("battleStart", { roomId, snapshot });
   const [[start], [otherStart]] = await initial;
@@ -93,4 +93,25 @@ test("both players resolve one round despite delayed, repeated and interrupted d
   assert.deepEqual(third, otherThird);
   assert.equal(third.state.round, 3);
   assert.equal(third.state.processingMoves, false);
+
+  const knockout = once(guest, "battleState");
+  confirm(host, 3, [{ ...move, move: { ...move.move, power: 10000 } }]);
+  confirm(guest, 3);
+  const [pending] = await knockout;
+  assert.equal(pending.state.phase, "REPLACING");
+  await delay(Math.max(0, pending.playback.endsAt - Date.now()) + 20);
+  const early = once(host, "battleState");
+  confirm(host, 4);
+  assert.equal((await early)[0].confirmed["Player 1"], false);
+  const replace = id => guest.emit("replaceFainted", { roomId, round: 4, ids: [id] });
+  const invalid = once(guest, "battleState");
+  replace("partner");
+  assert.equal((await invalid)[0].state.phase, "REPLACING");
+  const sent = Promise.all(clients.map(c => once(c, "battleState")));
+  replace("reserve");
+  const [[left], [right]] = await sent;
+  assert.deepEqual(left, right);
+  assert.equal(left.state.phase, "SELECTING");
+  assert.equal(left.state.round, 4);
+  assert.equal(left.state.player2Deck[0].deckid, "reserve");
 });

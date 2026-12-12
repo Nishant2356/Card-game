@@ -2,7 +2,7 @@
 "use client";
 
 import { Menu, Swords } from "lucide-react";
-import { TargetDetails, SelectedMove, StatEffect, Deck, GameState, BattleLogEntry } from "../types";
+import { TargetDetails, SelectedMove, Deck, GameState, BattleLogEntry } from "../types";
 import { useState, useEffect, useRef } from "react";
 import BattleCard from "@/components/BattleCard/page";
 import { Move, Character } from "../types";
@@ -15,29 +15,22 @@ import SwapSelectorModal from "../../components/modals/SwapSelectorModal";
 import OpponentCard from "@/components/OpponentCard/page";
 import { useSocketContext } from "@/context/SocketContext";
 
-interface PartyMember {
-  character: Character;
-  player: "Player 1" | "Player 2";
-}
+import ReplacementModal from "@/components/modals/ReplacementModal";
+import { processTurn, replaceFainted, replacementSlots, targetsFaintedFighter, triggerBattleStartSwitchIns } from "@/lib/battleEngine/engine";
 
 export default function BattlePage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [player1Deck, setPlayer1Deck] = useState<Deck[]>([]);
   const [player2Deck, setPlayer2Deck] = useState<Deck[]>([]);
+  const [replacing, setReplacing] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
-  const [faintedPlayer1, setFaintedPlayer1] = useState<{ [key: string]: boolean }>({});
-  const [faintedPlayer2, setFaintedPlayer2] = useState<{ [key: string]: boolean }>({});
-  const [activePlayer1Count, setActivePlayer1Count] = useState(4);
-  const [activePlayer2Count, setActivePlayer2Count] = useState(4);
   const [teamsLoaded, setTeamsLoaded] = useState(false);
   const [processingMoves, setProcessingMoves] = useState(false);
-  const [allMoveDetails, setAllMoveDetails] = useState<Move[]>([]);
   const [playerData, setPlayerData] = useState<any>({});
 
   const router = useRouter();
 
-  const [turn, setTurn] = useState<"Player 1" | "Player 2">("Player 1");
   const [selectedMoves, setSelectedMoves] = useState<SelectedMove[]>([]);
   const [targetModal, setTargetModal] = useState<{
     type: "single" | "double" | "select";
@@ -49,13 +42,11 @@ export default function BattlePage() {
   const [tempTargets, setTempTargets] = useState<TargetDetails[]>([]);
   const [glowingCards, setGlowingCards] = useState<{ moveMaker: string | null; targets: string[] }>({ moveMaker: null, targets: [] });
   const [round, setRound] = useState(1);
-  const [statEffects, setStatEffects] = useState<StatEffect[]>([]);
 
   // --- New state for swap-selection modal ---
   const [swapSelectorOpen, setSwapSelectorOpen] = useState(false);
   const [pendingSwap, setPendingSwap] = useState<{ benchIndex: number; swapPlayer: string } | null>(null);
   const [selectedActiveIndexForSwap, setSelectedActiveIndexForSwap] = useState<number | null>(null);
-  const [pendingToastMessage, setPendingToastMessage] = useState<string | null>(null);
   const { socket, myRoomId, playerMap } = useSocketContext();
 
   const [matchUnavailable, setMatchUnavailable] = useState(false);
@@ -85,51 +76,6 @@ export default function BattlePage() {
   }, []);
   
 
-  // --- Toast helper that also broadcasts to other client(s) ---
-// near your top-level helpers
-const showToast = (message: string) => {
-  // local only (still useful)
-  toast(message, {
-    icon: '⚡',
-    style: { background: '#111827', color: '#fff' },
-  });
-
-  // also notify other clients
-  if (socket && myRoomId) {
-    socket.emit('gameNotification', {
-      roomId: myRoomId,
-      type: 'toast',
-      message,
-      originId: socket.id,
-    });
-  }
-};
-
-useEffect(() => {
-  if (!socket) return;
-
-  const handleGameNotification = (payload: { type: string; message?: string; originId?: string; [k:string]: any }) => {
-    if (!payload) return;
-    // ignore notifications that originated from *this* socket
-    if (payload.originId === socket.id) return;
-
-    if (payload.type === 'toast' && payload.message) {
-      toast(payload.message, {
-        icon: '⚡',
-        style: { background: '#111827', color: '#fff' },
-      });
-    }
-
-    // handle other types in the future (e.g. sound, highlight)
-  };
-
-  socket.on('gameNotification', handleGameNotification);
-  return () => {
-    socket.off('gameNotification', handleGameNotification);
-  };
-}, [socket]);
-
-
   // Close deck modal and open swap selector when pendingSwap is set.
   useEffect(() => {
     if (!pendingSwap) return;
@@ -139,75 +85,6 @@ useEffect(() => {
     const t = setTimeout(() => setSwapSelectorOpen(true), 0);
     return () => clearTimeout(t);
   }, [pendingSwap]);
-
-  // Effect to safely show toast messages (prevents toast being called during render)
-  useEffect(() => {
-    if (!pendingToastMessage) return;
-    toast(pendingToastMessage, {
-      icon: '⚡',
-      style: {
-        background: '#111827',
-        color: '#fff',
-      },
-    });
-    setPendingToastMessage(null);
-  }, [pendingToastMessage]);
-
-  // Handle stat effects at the end of each round (legacy offline fallback only)
-  useEffect(() => {
-    if (socket && myRoomId) return;
-    if (selectedMoves.length > 0 || turn === "Player 2") return;
-
-    const runEffects = async () => {
-      const updatedEffects = [...statEffects];
-      let updatedPlayer1Deck = [...player1Deck];
-      let updatedPlayer2Deck = [...player2Deck];
-      let effectsChanged = false;
-
-      for (let i = updatedEffects.length - 1; i >= 0; i--) {
-        const effect = updatedEffects[i];
-
-        if (effect.duration > 0) {
-          for (const target of effect.targets) {
-            const targetDeck =
-              target.player === "Player 1" ? updatedPlayer1Deck : updatedPlayer2Deck;
-            const targetIndex = targetDeck.findIndex(c => c.deckid === target.deckid);
-
-            if (targetIndex !== -1) {
-              for (const statEffect of effect.affectedStats) {
-                const currentValue =
-                  targetDeck[targetIndex].currentStats[statEffect.stat] || 0;
-                targetDeck[targetIndex].currentStats[statEffect.stat] =
-                  currentValue + (statEffect.amount ?? (statEffect.stage ?? statEffect.stages ?? 0) * 15);
-
-                // show toast so both sides see stat changes
-                showToast(`${targetDeck[targetIndex].character.name} stat is affected by ${statEffect.stat}`);
-
-                // wait 1 second before applying the next stat
-                await new Promise(res => setTimeout(res, 1000));
-              }
-            }
-          }
-          effectsChanged = true;
-        } else {
-          updatedEffects.splice(i, 1);
-          effectsChanged = true;
-        }
-        if (updatedEffects[i]) {
-          updatedEffects[i] = { ...effect, duration: effect.duration - 1 };
-        }
-      }
-
-      if (effectsChanged) {
-        setPlayer1Deck(updatedPlayer1Deck);
-        setPlayer2Deck(updatedPlayer2Deck);
-        setStatEffects(updatedEffects);
-      }
-    };
-
-    runEffects();
-  }, [round]);
-
 
   const toggleMusic = () => {
     const music = audioRef.current;
@@ -240,10 +117,13 @@ useEffect(() => {
         const mapDeck = (team: any) =>
           team.characters.map((char: any) => {
             const fullChar = characterData.find((c: any) => c.name === char.name);
+            const selectedMoves = char.moves.map((saved: Move) =>
+              fullChar?.movePool.find((move: Move) => typeof saved.id === "number" ? move.id === saved.id : move.name === saved.name)
+            ).filter(Boolean).slice(0, 4);
             return {
               deckid: uuidv4(),
               player: team.player,
-              character: { ...fullChar, selectedMoves: char.moves },
+              character: { ...fullChar, selectedMoves },
               maxHP: fullChar?.stats?.hp || 100,
               currentStats: { ...fullChar?.stats }
             };
@@ -255,26 +135,18 @@ useEffect(() => {
         };
         initialDecks.current = decks;
         if (!myRoomId) {
-          setPlayer1Deck(decks.player1Deck);
-          setPlayer2Deck(decks.player2Deck);
+          const { newState } = triggerBattleStartSwitchIns({
+            ...decks, round: 1, turn: "Player 1", selectedMoves: [], teamsLoaded: true,
+            processingMoves: false, glowingCards: { moveMaker: null, targets: [] },
+            faintedPlayer1: {}, faintedPlayer2: {},
+            activePlayer1Count: decks.player1Deck.length, activePlayer2Count: decks.player2Deck.length,
+          });
+          offlineState.current = newState;
+          setPlayer1Deck(newState.player1Deck);
+          setPlayer2Deck(newState.player2Deck);
         }
 
-        // 🔹 Gather all unique move names from BOTH teams
-        const allMoveNames = [
-          ...new Set(
-            teams.flatMap((team: any) =>
-              team.characters.flatMap((char: any) => char.moves.map((m: any) => m.name))
-            )
-          )];
-
-        // 🔹 Fetch move details once
-        fetch(`/api/moveByName?names=${encodeURIComponent(allMoveNames.join(","))}`)
-          .then((res) => res.json())
-          .then((moveData) => {
-            if (cancelled) return;
-            setAllMoveDetails(moveData);
-            setTeamsLoaded(true);
-          });
+        setTeamsLoaded(true);
       });
     return () => { cancelled = true; };
   }, [myRoomId]);
@@ -303,65 +175,17 @@ useEffect(() => {
     bottomPlayer = temp2
   }
 
-  // helper
-  const buildFaintMapFromDeck = (deck: Deck[]) => {
-    const map: { [key: string]: boolean } = {};
-    deck.forEach(c => {
-      map[c.deckid] = !!(c.currentStats?.hp <= 0); // true if hp <= 0, else false
-    });
-    return map;
-  };
-
-  const shallowEqual = (a: { [k: string]: any } = {}, b: { [k: string]: any } = {}) => {
-    const aKeys = Object.keys(a);
-    const bKeys = Object.keys(b);
-    if (aKeys.length !== bKeys.length) return false;
-    return aKeys.every(k => a[k] === b[k]);
-  };
-
-  // init/update when player decks change
-  useEffect(() => {
-    if (myRoomId || !player1Deck || player1Deck.length === 0) return;
-    setFaintedPlayer1(prev => {
-      const next = buildFaintMapFromDeck(player1Deck);
-      return shallowEqual(prev, next) ? prev : next;
-    });
-  }, [player1Deck]);
-
-  useEffect(() => {
-    if (myRoomId || !player2Deck || player2Deck.length === 0) return;
-    setFaintedPlayer2(prev => {
-      const next = buildFaintMapFromDeck(player2Deck);
-      return shallowEqual(prev, next) ? prev : next;
-    });
-  }, [player2Deck]);
-
-  useEffect(() => {
-    const keys = Object.keys(faintedPlayer1);
-    if (keys.length === 0) return;
-    let count = 0;
-    for (const deckid of keys) {
-      if (!Boolean(faintedPlayer1[deckid])) count++;
-    }
-    setActivePlayer1Count(count);
-  }, [faintedPlayer1]);
-
-  useEffect(() => {
-    const keys = Object.keys(faintedPlayer2);
-    if (keys.length === 0) return;
-    let count = 0;
-    for (const deckid of keys) {
-      if (!Boolean(faintedPlayer2[deckid])) count++;
-    }
-    setActivePlayer2Count(count);
-  }, [faintedPlayer2]);
-
-
-  // Build battlefieldCards with activeIndex so we can store/resolve slots
+  const ownDeck = bottomPlayer === "Player 1" ? player1Deck : player2Deck;
+  const needsReserve = replacing && replacementSlots(ownDeck).length > 0;
   const battlefieldCards = [
     ...player1Active.map((c, i) => ({ ...c, player: "Player 1" as const, activeIndex: i })),
     ...player2Active.map((c, i) => ({ ...c, player: "Player 2" as const, activeIndex: i })),
   ];
+
+  const faintedFighters = [
+    ...player1Deck.map((card, activeIndex) => ({ ...card, player: "Player 1" as const, activeIndex })),
+    ...player2Deck.map((card, activeIndex) => ({ ...card, player: "Player 2" as const, activeIndex })),
+  ].filter(card => card.currentStats.hp === 0);
 
   const handleMoveSelect = async (
     deckid: string,
@@ -370,7 +194,7 @@ useEffect(() => {
     hp: number,
     move: Move | null
   ) => {
-    if (!onlineReady || hasConfirmedThisRound || processingMoves) return;
+    if (replacing || !onlineReady || hasConfirmedThisRound || processingMoves) return;
     if (hp <= 0) return;
     // remove any prior selection for this card (by deckid)
     setSelectedMoves((prev) => prev.filter((m) => !(m.player === player && m.deckid === deckid)));
@@ -380,8 +204,17 @@ useEffect(() => {
       return;
     }
 
-    const moveDetails = allMoveDetails.find((m) => m.name === move.name);
+    const moveDetails = character.movePool.find(m => m.id === move.id);
     if (!moveDetails) return;
+    setTempTargets([]);
+    if (targetsFaintedFighter(moveDetails)) {
+      if (!faintedFighters.length) {
+        toast("Neither team has a fainted fighter to revive.");
+        return;
+      }
+      setTargetModal({ type: "single", deckid, moveMaker: character, move: moveDetails, player });
+      return;
+    }
 
 
     for (const targetType of (moveDetails.targetTypes ?? [])) {
@@ -409,36 +242,14 @@ useEffect(() => {
         return;
       }
       if (targetType === "double") {
-        setTargetModal({ type: "double", deckid, moveMaker: character, move: moveDetails, player });
+        const livingEnemies = battlefieldCards.filter(c => c.player !== player && c.currentStats.hp > 0);
+        setTargetModal({ type: livingEnemies.length === 1 ? "single" : "double", deckid, moveMaker: character, move: moveDetails, player });
         return;
       }
       if (targetType === "select") {
         setTargetModal({ type: "select", deckid, moveMaker: character, move: moveDetails, player });
         return;
       }
-    }
-  };
-
-  const checkFaint = (target: TargetDetails) => {
-    const isPlayer1 = target.player === "Player 1";
-    const targetDeck = isPlayer1 ? player1Deck : player2Deck;
-    const setFainted = isPlayer1 ? setFaintedPlayer1 : setFaintedPlayer2;
-    const setFaintedCount = isPlayer1 ? setActivePlayer1Count : setActivePlayer2Count;
-
-    const targetIndex = targetDeck.findIndex(c => c.deckid === target.deckid);
-    if (targetIndex === -1) return; // not found
-
-    const deckid = targetDeck[targetIndex].deckid;
-    const hp = targetDeck[targetIndex].currentStats.hp;
-
-    if (hp <= 0) {
-      // Update fainted map immutably
-      console.log("fainted")
-      setFainted(prev => ({
-        ...prev,
-        [deckid]: true
-      }));
-      showToast(`${targetDeck[targetIndex].character.name} fainted!`);
     }
   };
 
@@ -486,64 +297,6 @@ useEffect(() => {
     });
   };
 
-  const currentPlayerActive = turn === "Player 1" ? player1Active : player2Active;
-  const currentPlayerSelections = selectedMoves.filter((m) => m.player === turn);
-
-  const didHit = (accuracy: number) => Math.random() * 100 < accuracy;
-
-  const playMoveSound = (soundPath: string): Promise<void> => {
-    return new Promise((resolve) => {
-      const audio = new Audio(`/sounds/moves/${soundPath}`);
-      audio.onended = () => resolve();
-      audio.play().catch(() => resolve());
-    });
-  };
-
-  const getNextMove = (moves: SelectedMove[], decks: { player1: any[], player2: any[] }) => {
-    if (moves.length === 0) return null;
-
-    let fastestMove = moves[0];
-    let fastestSpeed = -1;
-
-    for (const move of moves) {
-      const deck = move.player === "Player 1" ? decks.player1 : decks.player2;
-      const card = deck.find(c => c.deckid === move.deckid);
-      const currentSpeed = card?.currentStats?.speed || 0;
-
-      if (currentSpeed > fastestSpeed) {
-        fastestSpeed = currentSpeed;
-        fastestMove = move;
-      }
-    }
-    return fastestMove;
-  };
-
-  const getPartyMember = (
-    move: SelectedMove,
-    decks: { player1: any[], player2: any[] }
-  ): PartyMember | null => {
-    try {
-      const deck = move.player === "Player 1" ? decks.player1 : decks.player2;
-
-      // choose the other active card by deckid difference
-      const partyMember = deck.find(c => c.deckid !== move.deckid);
-
-      if (!partyMember) {
-        console.warn("No party member found in deck");
-        return null;
-      }
-
-      return {
-        character: partyMember.character,
-        player: move.player
-      };
-    } catch (error) {
-      console.error("Error finding party member:", error);
-      return null;
-    }
-  };
-
-  // Swap method: opens a modal that asks which active card to swap with.
   const swapMethod = (benchIndex: number, swapPlayer: string): void => {
     if (mapPlayer !== swapPlayer || processingMoves || hasConfirmedThisRound) return;
     setPendingSwap({ benchIndex, swapPlayer });
@@ -632,287 +385,79 @@ useEffect(() => {
     setSelectedActiveIndexForSwap(null);
   };
 
-  const processDamageMoves = async (damageMove: SelectedMove, updatedPlayer1Deck: Deck[], updatedPlayer2Deck: Deck[]) => {
-    const damage = damageMove.move.power || 0;
-
-    for (const target of damageMove.targets) {
-      const targetDeck = target.player === "Player 1" ? updatedPlayer1Deck : updatedPlayer2Deck;
-
-      // Prefer resolving by stored slot index (targetIndex = active slot (0..)).
-      const activeCount = Math.min(2, targetDeck.length);
-      let deckIndex: number = -1;
-
-      if (typeof target.targetIndex === "number" && target.targetIndex >= 0 && target.targetIndex < activeCount) {
-        // resolve to whoever currently occupies that active slot
-        deckIndex = target.targetIndex;
-      } else {
-        // fallback: try find by deckid (targeting the card specifically)
-        deckIndex = targetDeck.findIndex(c => c.deckid === target.deckid);
-      }
-
-      // ultimate fallback: find by character id
-      if (deckIndex === -1) {
-        deckIndex = targetDeck.findIndex(c => c.character.id === target.character.id);
-      }
-
-      if (deckIndex !== -1 && targetDeck[deckIndex]) {
-        const currentHP = targetDeck[deckIndex].currentStats.hp;
-        const newHP = Math.max(0, currentHP - damage);
-
-        targetDeck[deckIndex] = {
-          ...targetDeck[deckIndex],
-          currentStats: {
-            ...targetDeck[deckIndex].currentStats,
-            hp: newHP
-          },
-        };
-      }
+  const applyFrame = (entry: BattleLogEntry) => {
+    if (entry.deckUpdates) {
+      setPlayer1Deck(entry.deckUpdates.player1Deck);
+      setPlayer2Deck(entry.deckUpdates.player2Deck);
     }
-  };
-
-  const processSupportMoves = (
-    supportMove: SelectedMove,
-    affectedStats: { stat: string; stage?: number; stages?: number; amount?: number }[] // Explicit parameter
-  ) => {
-    if (!affectedStats || !Array.isArray(affectedStats)) return;
-
-    const newEffect: StatEffect = {
-      id: uuidv4(),
-      moveDetails: supportMove.move,
-      affectedStats: affectedStats,
-      duration: supportMove.move.duration,
-      targets: supportMove.targets
-    };
-
-    setStatEffects(prev => [...prev, newEffect]);
-  };
-
-  const processHealMoves = (healMove: SelectedMove, updatedPlayer1Deck: Deck[], updatedPlayer2Deck: Deck[]) => {
-    const healing = healMove.move.healamount || 0;
-
-    for (const target of healMove.targets) {
-      const targetDeck = target.player === "Player 1" ? updatedPlayer1Deck : updatedPlayer2Deck;
-
-      const activeCount = Math.min(2, targetDeck.length);
-      let deckIndex: number = -1;
-      if (typeof target.targetIndex === "number" && target.targetIndex >= 0 && target.targetIndex < activeCount) {
-        deckIndex = target.targetIndex;
-      } else {
-        deckIndex = targetDeck.findIndex(c => c.deckid === target.deckid);
-      }
-
-      if (deckIndex === -1) {
-        deckIndex = targetDeck.findIndex(c => c.character.id === target.character.id);
-      }
-
-      if (deckIndex !== -1 && targetDeck[deckIndex]) {
-        const currentHP = targetDeck[deckIndex].currentStats.hp;
-        const maxHP = targetDeck[deckIndex].maxHP || 100;
-        const newHP = Math.min(maxHP, currentHP + healing);
-
-        targetDeck[deckIndex] = {
-          ...targetDeck[deckIndex],
-          currentStats: {
-            ...targetDeck[deckIndex].currentStats,
-            hp: newHP
-          },
+    const { hpUpdates } = entry;
+    if (!hpUpdates || hpUpdates.length === 0) return;
+    const patchDeck = (deck: Deck[]) =>
+      deck.map((card) => {
+        const update = hpUpdates.find((u) => u.deckid === card.deckid);
+        if (!update) return card;
+        return {
+          ...card,
+          currentHP: update.currentHP,
+          currentStats: { ...card.currentStats, hp: update.currentHP },
         };
-      }
-    }
-  };
-
-  const processTargetMoves = async (targetMove: SelectedMove, updatedPlayer1Deck: Deck[], updatedPlayer2Deck: Deck[]) => {
-    const roles = targetMove.move.roles || [];
-    for (const role of roles) {
-      if (role === "damage") {
-        await processDamageMoves(targetMove, updatedPlayer1Deck, updatedPlayer2Deck);
-      } else if (role === "support") {
-        processSupportMoves(targetMove, targetMove.move.affectedStats || []);
-      } else if (role === "selfheal") {
-        const newTargetMove = { ...targetMove };
-        newTargetMove.targets = [{ deckid: targetMove.deckid, character: targetMove.moveMaker, player: targetMove.player, targetIndex: 0 }];
-        processHealMoves(newTargetMove, updatedPlayer1Deck, updatedPlayer2Deck);
-      } else if (role === "healpartymember") {
-        const currentDecks = {
-          player1: updatedPlayer1Deck,
-          player2: updatedPlayer2Deck
-        };
-
-        const partyMember = getPartyMember(targetMove, currentDecks);
-
-        if (!partyMember) {
-          console.warn("No party member found to heal");
-          continue;
-        }
-
-        const healingMove = {
-          ...targetMove,
-          targets: [{
-            deckid: (currentDecks as any)[partyMember.player === "Player 1" ? "player1" : "player2"].find((c: any) => c.character.id === partyMember.character.id)?.deckid ?? "",
-            character: partyMember.character,
-            player: partyMember.player,
-            targetIndex: 1 // best-effort; party member slot resolution will occur in processHealMoves
-          }]
-        };
-
-        processHealMoves(healingMove, updatedPlayer1Deck, updatedPlayer2Deck);
-
-        // notify both sides
-        showToast(`${targetMove.moveMaker.name} healed ${partyMember.character.name}!`);
-      } else if (role === "selfsupport") {
-        const selfSupportMove = {
-          ...targetMove,
-          targets: [{
-            deckid: targetMove.deckid,
-            character: targetMove.moveMaker,
-            player: targetMove.player,
-            targetIndex: 0
-          }]
-        };
-        processSupportMoves(selfSupportMove, selfSupportMove.move.affectedStats2 || []);
-      } else if (role === "supportpartymember") {
-        const currentDecks = {
-          player1: player1Active,
-          player2: player2Active
-        };
-
-        const partyMember = getPartyMember(targetMove, currentDecks);
-
-        if (!partyMember) {
-          console.warn("No party member found to heal");
-          continue;
-        }
-
-        const partySupportMove = {
-          ...targetMove,
-          targets: [{
-            deckid: (partyMember.player === "Player 1" ? player1Active : player2Active).find((c: any) => c.character.id === partyMember.character.id)?.deckid ?? "",
-            character: partyMember.character,
-            player: partyMember.player,
-            targetIndex: 1
-          }]
-        };
-
-        processSupportMoves(partySupportMove, targetMove.move.affectedStats2 || []);
-      }
-    }
-  };
-
-  const processMoves = async (initialMoves: SelectedMove[]) => {
-    setProcessingMoves(true);
-    let remainingMoves = [...initialMoves];
-    let updatedPlayer1Deck = [...player1Deck];
-    let updatedPlayer2Deck = [...player2Deck];
-
-    await new Promise((res) => setTimeout(res, 1000));
-    console.log(processingMoves)
-
-    while (remainingMoves.length > 0) {
-      const currentDecks = {
-        player1: updatedPlayer1Deck,
-        player2: updatedPlayer2Deck
-      };
-
-      const nextMove = getNextMove(remainingMoves, currentDecks);
-      if (!nextMove) break;
-
-      remainingMoves = remainingMoves.filter(m =>
-        !(m.player === nextMove.player &&
-          m.deckid === nextMove.deckid &&
-          m.move.name === nextMove.move.name)
-      );
-
-      const { deckid, move, moveMaker, targets, player: moveMakerPlayer } = nextMove;
-      // check the authoritative local decks updated in this function
-      const makerLocalDeck = moveMakerPlayer === "Player 1" ? updatedPlayer1Deck : updatedPlayer2Deck;
-      const makerIndex = makerLocalDeck.findIndex(c => c.deckid === deckid);
-
-      // if not found or HP <= 0, skip this action
-      if (makerIndex === -1 || (makerLocalDeck[makerIndex].currentStats?.hp ?? 0) <= 0) {
-        continue;
-      }
-
-      // Resolve targets by slot (targetIndex). If a different character is now at that slot, they are hit.
-      const resolvedTargets: TargetDetails[] = targets.map((target) => {
-        const isP1 = target.player === "Player 1";
-        const activeArr = isP1 ? updatedPlayer1Deck.slice(0, 2) : updatedPlayer2Deck.slice(0, 2);
-        let resolvedSlot = -1;
-
-        if (typeof target.targetIndex === "number" && target.targetIndex >= 0 && target.targetIndex < activeArr.length) {
-          resolvedSlot = target.targetIndex;
-        } else {
-          // fallback: find by deckid in current activeArr
-          resolvedSlot = activeArr.findIndex((c) => c.deckid === target.deckid);
-        }
-
-        // If resolvedSlot is still -1, fallback to searching whole deck
-        if (resolvedSlot === -1) {
-          const wholeDeck = isP1 ? updatedPlayer1Deck : updatedPlayer2Deck;
-          const idx = wholeDeck.findIndex(c => c.deckid === target.deckid);
-          if (idx !== -1) {
-            return { deckid: wholeDeck[idx].deckid, character: wholeDeck[idx].character, player: target.player, targetIndex: idx };
-          } else {
-            // ultimate fallback: keep original target but keep deckid (processDamageMoves will try by deckid)
-            return { ...target };
-          }
-        }
-
-        const wholeDeck = isP1 ? updatedPlayer1Deck : updatedPlayer2Deck;
-        const deckIndex = resolvedSlot;
-        const resolvedCharacter = wholeDeck[deckIndex]?.character ?? target.character;
-        const resolvedDeckid = wholeDeck[deckIndex]?.deckid ?? target.deckid;
-
-        return { deckid: resolvedDeckid, character: resolvedCharacter, player: target.player, targetIndex: deckIndex };
       });
+    setPlayer1Deck((prev) => patchDeck(prev));
+    setPlayer2Deck((prev) => patchDeck(prev));
+  };
 
-      setGlowingCards({
-        moveMaker: nextMove.deckid,
-        targets: resolvedTargets.map(t => t.deckid)
-      });
+  const offlineState = useRef<GameState | null>(null);
+  const offlineTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(offlineTimer.current), []);
 
-      // notify both sides about the move
-      showToast(`${moveMaker.name} used ${move.name}`);
-
-      // if (move.moveSound) {
-      //   await playMoveSound(move.moveSound);
-      // }
-
-      if (!didHit(move.accuracy)) {
-        await new Promise((res) => setTimeout(res, 1000));
-        setGlowingCards({ moveMaker: null, targets: [] });
-        continue;
-      }
-
-      // Use resolvedTargets in a clone of nextMove so processing uses the slot-resolved targets
-      const moveToProcess: SelectedMove = { ...nextMove, targets: resolvedTargets };
-
-      for (const category of (move.categories ?? [])) {
-        if (category === "target") {
-          await processTargetMoves(moveToProcess, updatedPlayer1Deck, updatedPlayer2Deck);
-          break;
-        }
-      }
-
-      setPlayer1Deck([...updatedPlayer1Deck]);
-      setPlayer2Deck([...updatedPlayer2Deck]);
-      await new Promise((res) => setTimeout(res, 0));
-
-      setGlowingCards({ moveMaker: null, targets: [] });
-      await new Promise((res) => setTimeout(res, 1000));
-    }
-
-    setRound(prev => prev + 1);
+  const finishOffline = (state: GameState) => {
+    offlineState.current = state;
+    setPlayer1Deck(state.player1Deck);
+    setPlayer2Deck(state.player2Deck);
+    setRound(state.round);
+    setReplacing(state.phase === "REPLACING");
     setProcessingMoves(false);
+    setGlowingCards({ moveMaker: null, targets: [] });
+    if (state.phase === "GAME_OVER") {
+      router.push(state.winner ? "/winner-page?winner=" + encodeURIComponent(state.winner) : "/winner-page");
+    }
   };
 
-  useEffect(() => {
-    if (myRoomId || processingMoves || !teamsLoaded || !player1Deck.length || !player2Deck.length) return;
-    if (activePlayer1Count > 0 && activePlayer2Count > 0) return;
-    const winner = activePlayer1Count > 0 ? "Player 1" : activePlayer2Count > 0 ? "Player 2" : null;
-    router.push(winner ? "/winner-page?winner=" + encodeURIComponent(winner) : "/winner-page");
-  }, [myRoomId, processingMoves, teamsLoaded, player1Deck.length, player2Deck.length, activePlayer1Count, activePlayer2Count, router]);
+  const chooseReplacements = (ids: string[]) => {
+    if (myRoomId) {
+      if (!socket?.connected || !onlineReady || hasConfirmedThisRound) return;
+      setHasConfirmedThisRound(true);
+      socket.emit("replaceFainted", { roomId: myRoomId, round, ids });
+    } else if (offlineState.current) {
+      const state = offlineState.current;
+      const reserves = state.player2Deck.slice(2).filter(card => card.currentStats.hp > 0);
+      const enemyIds = reserves.slice(0, replacementSlots(state.player2Deck).length).map(card => card.deckid);
+      playOffline(replaceFainted(state, ids, enemyIds));
+    }
+  };
+
+  const playOffline = ({ newState, log }: ReturnType<typeof processTurn>) => {
+    setProcessingMoves(true);
+    let index = 0;
+    const next = () => {
+      const entry = log[index++];
+      if (!entry) {
+        finishOffline(newState);
+        if (newState.phase === "REPLACING" && !replacementSlots(newState.player1Deck).length) {
+          chooseReplacements([]);
+        }
+        return;
+      }
+      setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
+      applyFrame(entry);
+      toast(entry.message, { id: "battle-event", duration: entry.delay ?? 1100 });
+      offlineTimer.current = setTimeout(next, entry.delay ?? 1100);
+    };
+    next();
+  };
 
   const handleConfirm = () => {
+    if (replacing || processingMoves) return;
     if (myRoomId) {
       if (!onlineReady || !socket?.connected || hasConfirmedThisRound || processingMoves) return;
       setHasConfirmedThisRound(true);
@@ -922,8 +467,8 @@ useEffect(() => {
         round,
       });
     } else {
-      processMoves(selectedMoves);
-      setTurn("Player 1");
+      if (!offlineState.current) return;
+      playOffline(processTurn(offlineState.current, selectedMoves));
       setSelectedMoves([]);
     }
   };
@@ -940,7 +485,7 @@ useEffect(() => {
     if (!socket || !myRoomId || !mapPlayer) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let receivedRound = 0;
-    let playing = false;
+    let playingSince: number | undefined;
     let clockOffset: number | undefined;
 
     const sync = () => {
@@ -959,7 +504,6 @@ useEffect(() => {
       setPlayer1Deck(state.player1Deck);
       setPlayer2Deck(state.player2Deck);
       setRound(state.round);
-      setTurn(state.turn);
     };
 
     let names: Record<string, string> = {};
@@ -983,22 +527,6 @@ useEffect(() => {
       }
     };
 
-    const applyLiveHpUpdates = (hpUpdates?: { deckid: string; currentHP: number }[]) => {
-      if (!hpUpdates || hpUpdates.length === 0) return;
-      const patchDeck = (deck: Deck[]) =>
-        deck.map((card) => {
-          const update = hpUpdates.find((u) => u.deckid === card.deckid);
-          if (!update) return card;
-          return {
-            ...card,
-            currentHP: update.currentHP,
-            currentStats: { ...card.currentStats, hp: update.currentHP },
-          };
-        });
-      setPlayer1Deck((prev) => patchDeck(prev));
-      setPlayer2Deck((prev) => patchDeck(prev));
-    };
-
     const receive = (packet: {
       roomId: string;
       state: GameState;
@@ -1010,17 +538,20 @@ useEffect(() => {
       const { state, playback } = packet;
       setBattleConnected(true);
       setHasConfirmedThisRound(packet.confirmed[mapPlayer]);
-      if (receivedRound === state.round && playing && playback) return;
+      if (playback && playingSince === playback.startsAt) return;
       clearTimeout(timer);
       if (state.round !== receivedRound) {
         setSelectedMoves([]);
         setTargetModal(null);
+        setTempTargets([]);
+        setDeckOpen(false);
         setPendingSwap(null);
         setSwapSelectorOpen(false);
       }
       receivedRound = state.round;
       const finish = () => {
-        playing = false;
+        playingSince = undefined;
+        setReplacing(state.phase === "REPLACING");
         applyState(state);
         if (state.phase === "GAME_OVER") {
           const query = state.winner ? "?winner=" + encodeURIComponent(names[state.winner] || state.winner) : "";
@@ -1035,7 +566,9 @@ useEffect(() => {
         finish();
         return;
       }
-      playing = true;
+      playingSince = playback.startsAt;
+      setReplacing(false);
+      setDeckOpen(false);
       setProcessingMoves(true);
       applyState(playback.before);
       let index = 0;
@@ -1046,11 +579,7 @@ useEffect(() => {
         while (index < playback.log.length && due <= time) {
           const entry = playback.log[index++];
           due += entry.delay ?? 1100;
-          if (entry.deckUpdates) {
-            setPlayer1Deck(entry.deckUpdates.player1Deck);
-            setPlayer2Deck(entry.deckUpdates.player2Deck);
-          }
-          applyLiveHpUpdates(entry.hpUpdates);
+          applyFrame(entry);
           if (due > time) {
             setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
             playBattleSfx(entry);
@@ -1104,7 +633,7 @@ useEffect(() => {
             <div className="text-xs text-white/50">Round {round}</div>
           </div>
 
-          <button type="button" className="deck-trigger" aria-label="Open your deck" aria-haspopup="dialog" aria-expanded={deckOpen} disabled={!mapPlayer} onClick={() => setDeckOpen(true)}><Menu size={19}/><span>Deck</span></button>
+          <button type="button" className="deck-trigger" aria-label="Open your deck" aria-haspopup="dialog" aria-expanded={deckOpen} disabled={!mapPlayer || replacing || processingMoves} onClick={() => setDeckOpen(true)}><Menu size={19}/><span>Deck</span></button>
           <button
             onClick={toggleMusic}
             aria-label="Battle music" aria-pressed={isMusicPlaying}
@@ -1125,7 +654,7 @@ useEffect(() => {
               <div className="truncate text-white font-bold text-lg">{playerData?.[bottomPlayer] || "You"} <span className="text-red-300">vs</span> {playerData?.[topPlayer] || "Opponent"}</div>
               <div className="flex items-center gap-3">
                 <div className="text-xs text-white/60">Active Fighters</div>
-                <div className="text-sm text-white/80 px-3 py-1 rounded bg-black/30">{player1Active.length + player2Active.length}</div>
+                <div className="text-sm text-white/80 px-3 py-1 rounded bg-black/30">{battlefieldCards.filter(c => c.currentStats.hp > 0).length}</div>
               </div>
             </div>
 
@@ -1175,7 +704,7 @@ useEffect(() => {
                             return sw?.swapTarget ? { benchCharacterName: sw.swapTarget.benchCharacterName } : null;
                           })()}
                           onUndoSwitch={() => setSelectedMoves((prev) => prev.filter((m) => !(m.player === bottomPlayer && m.deckid === card.deckid && m.actionType === "swap")))}
-                          disabled={!onlineReady || hasConfirmedThisRound || processingMoves}
+                          disabled={replacing || card.currentStats.hp <= 0 || !onlineReady || hasConfirmedThisRound || processingMoves}
                           isGlowing={glowingCards.moveMaker === card.deckid}
                           isTargetGlowing={glowingCards.targets.includes(card.deckid)}
                         />
@@ -1188,7 +717,11 @@ useEffect(() => {
 
             {!processingMoves && (
               <div className="mt-5 flex items-center justify-center">
-                {hasConfirmedThisRound ? (
+                {replacing ? (
+                  <p role="status" className="py-2 text-sm text-white/80">
+                    {!onlineReady ? "Waiting for connection…" : needsReserve && !hasConfirmedThisRound ? "Choose a reserve" : "Waiting for opponent to send in a fighter…"}
+                  </p>
+                ) : hasConfirmedThisRound ? (
                   <div className="px-6 py-2.5 rounded-xl bg-white/5 border border-white/15 text-white/75 text-sm font-medium backdrop-blur-sm">
                     {matchUnavailable ? "Match ended" : battleConnected ? "Waiting for opponent..." : "Reconnecting?"}
                   </div>
@@ -1205,6 +738,10 @@ useEffect(() => {
             )}
           </div>
       </main>
+
+      {needsReserve && onlineReady && !processingMoves && !hasConfirmedThisRound && (
+        <ReplacementModal deck={ownDeck} onChoose={chooseReplacements} />
+      )}
 
       {mapPlayer && (
         <DeckModal open={deckOpen} onOpenChange={setDeckOpen} swapMethod={swapMethod}
@@ -1225,7 +762,9 @@ useEffect(() => {
       />
 
       <TargetSelectionModal
-        battlefieldCards={battlefieldCards}
+        battlefieldCards={targetModal && targetsFaintedFighter(targetModal.move)
+          ? faintedFighters
+          : battlefieldCards.filter(card => card.currentStats.hp > 0)}
         targetModal={targetModal}
         setTargetModal={setTargetModal}
         toggleTempTarget={toggleTempTarget}

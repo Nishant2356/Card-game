@@ -10,8 +10,8 @@
 
 export type PlayerType = "Player 1" | "Player 2";
 
-/** The four battle stats, mirroring Pokémon's ATK / DEF / SPD / HP. */
-export type StatName = "hp" | "attack" | "defense" | "speed";
+/** Stage keys include battle-only accuracy and evasiveness. */
+export type StatName = "spAttack" | "spDefense" | "hp" | "attack" | "defense" | "speed" | "accuracy" | "evasiveness";
 
 /**
  * Stat stage values (-6 to +6), exactly like Pokémon.
@@ -104,7 +104,7 @@ export type MoveEffect = {
 // ---------------------------------------------------------------------------
 
 /** Whether the move deals damage, applies a status, or both. */
-export type MoveCategory = "DAMAGE" | "STATUS" | "DAMAGE_STATUS";
+export type MoveCategory = "DAMAGE" | "STATUS" | "DAMAGE_STATUS" | "EXCEPTION";
 
 /**
  * Who the move targets.
@@ -131,12 +131,12 @@ export type MoveTarget =
  * Each effect carries its own chance, type, and target — no ambiguity.
  */
 export type Move = {
-  id: string;
+  id: number | "swap";
   name: string;
 
   // Classification
   element: MoveElement;             // elemental type (Fire, Water, etc.)
-  category: MoveCategory;           // DAMAGE | STATUS | DAMAGE_STATUS
+  category: MoveCategory;           // DAMAGE | STATUS | DAMAGE_STATUS | EXCEPTION
   moveType: "physical" | "special"; // determines which stat formula to use
 
   // Battle mechanics
@@ -156,7 +156,7 @@ export type Move = {
   description?: string;
 
   // Metadata
-  relatedCharacters: string[];
+  relatedCharacters: { characterid: number; name: string }[];
   createdAt: string;
   updatedAt: string;
 
@@ -166,9 +166,9 @@ export type Move = {
   // ---------------------------------------------------------------------------
   /** @deprecated Use `effects` with type STAT_CHANGE instead. */
   affectedStats?: { stat: string; stage?: number; stages?: number; amount?: number }[];
-  /** Applies to active party member when `roles` includes "supportpartymember". */
+  /** Applies to the partner for supportpartymember, otherwise to the caster for selfsupport. */
   affectedStats2?: { stat: string; stage?: number; stages?: number; amount?: number }[];
-  /** Applies to self when `roles` includes "selfsupport". */
+  /** Self buffs when affectedStats2 is empty or used for the partner. */
   selfeffects?: { stat: string; stage?: number; stages?: number; amount?: number }[];
   /** Per-turn duration effects applied when `roles` includes "durationeffect". */
   durationeffects?: DurationEffectRule[];
@@ -219,6 +219,8 @@ export type CharacterAbilities = AbilityDefinition[];
 // ---------------------------------------------------------------------------
 
 export type BaseStats = {
+  spAttack?: number;
+  spDefense?: number;
   hp: number;
   attack: number;
   defense: number;
@@ -329,7 +331,7 @@ export type TargetDetails = {
   deckid: string;
   character: Character;
   player: PlayerType;
-  targetIndex: number; // index of the active slot at selection time (0..)
+  targetIndex: number; // deck index at selection time, including reserves for revival
 };
 
 // ---------------------------------------------------------------------------
@@ -406,6 +408,7 @@ export type BattleLogEntry = {
 // ---------------------------------------------------------------------------
 
 export type GamePhase =
+  | "REPLACING"  // choose healthy reserves before selecting moves
   | "SELECTING"   // players are picking moves
   | "PROCESSING"  // server is running processTurn()
   | "END_TURN"    // end-of-turn effects (abilities, status ticks)

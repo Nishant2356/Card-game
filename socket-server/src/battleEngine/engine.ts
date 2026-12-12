@@ -25,9 +25,11 @@ import {
   TargetDetails,
 } from "../types";
 import { abilityBattleEffects, applyAbilityResult, hasCardAbility } from "./abilities";
+import { executeException, isException } from "./moveEngine";
+export { targetsFaintedFighter } from "./moveEngine";
 import { calculateDamage, rollCritical } from "./damage";
 import { processAllSecondaryEffects } from "./secondaryEffects";
-import { createDefaultStatStages, recalcCurrentStats } from "./statStages";
+import { createDefaultStatStages, hitChance, recalcCurrentStats } from "./statStages";
 
 // ---------------------------------------------------------------------------
 // CONVERSION / NORMALIZATION HELPERS
@@ -52,9 +54,7 @@ export function ensureBattleCard(card: Deck | BattleCard): BattleCard {
       ? anyCard.currentHP
       : (anyCard.currentStats?.hp ?? card.maxHP ?? 100);
 
-  const statStages = anyCard.statStages
-    ? { ...anyCard.statStages }
-    : createDefaultStatStages();
+  const statStages = { ...createDefaultStatStages(), ...anyCard.statStages };
 
   const battleCard: BattleCard = {
     deckid: card.deckid,
@@ -130,44 +130,22 @@ function normalizeMoveEffects(move: Move): MoveEffect[] {
     }
   }
 
-  // affectedStats2 ONLY triggers when roles includes "supportpartymember"
-  if (
-    roles.includes("supportpartymember") &&
-    Array.isArray(move.affectedStats2) &&
-    move.affectedStats2.length > 0
-  ) {
-    const statChanges = move.affectedStats2
-      .filter((s) => s.stat !== "hp")
-      .map((s) => ({ stat: s.stat as StatName, stages: resolveStage(s) }))
-      .filter((s) => s.stages !== 0);
-    if (statChanges.length > 0) {
-      normalized.push({
-        type: "STAT_CHANGE",
-        chance: 100,
-        target: "PARTY_MEMBER",
-        statChanges,
-      });
+  // Mixed support moves reserve affectedStats2 for the partner and selfeffects for the caster.
+  const supportsPartner = roles.includes("supportpartymember");
+  const supportChanges = (rows: Move["affectedStats2"], target: "SELF" | "PARTY_MEMBER") => {
+    if (!Array.isArray(rows)) return;
+    const statChanges = rows
+      .filter(s => s.stat !== "hp")
+      .map(s => ({ stat: s.stat as StatName, stages: resolveStage(s) }))
+      .filter(s => s.stages !== 0);
+    if (statChanges.length) {
+      normalized.push({ type: "STAT_CHANGE", chance: 100, target, statChanges });
     }
-  }
-
-  // selfeffects ONLY triggers when roles includes "selfsupport"
-  if (
-    roles.includes("selfsupport") &&
-    Array.isArray(move.selfeffects) &&
-    move.selfeffects.length > 0
-  ) {
-    const statChanges = move.selfeffects
-      .filter((s) => s.stat !== "hp")
-      .map((s) => ({ stat: s.stat as StatName, stages: resolveStage(s) }))
-      .filter((s) => s.stages !== 0);
-    if (statChanges.length > 0) {
-      normalized.push({
-        type: "STAT_CHANGE",
-        chance: 100,
-        target: "SELF",
-        statChanges,
-      });
-    }
+  };
+  if (supportsPartner) supportChanges(move.affectedStats2, "PARTY_MEMBER");
+  if (roles.includes("selfsupport")) {
+    const rows = !supportsPartner && move.affectedStats2?.length ? move.affectedStats2 : move.selfeffects;
+    supportChanges(rows, "SELF");
   }
 
   return normalized;
@@ -181,6 +159,7 @@ function sortMovesByPriorityAndSpeed(
   moves: SelectedMove[],
   allCards: BattleCard[]
 ): SelectedMove[] {
+  const tieBreak = new Map(moves.map(move => [move, Math.random()]));
   return [...moves].sort((a, b) => {
     const prioA = a.actionType === "swap" ? 6 : (a.move?.priority ?? 0);
     const prioB = b.actionType === "swap" ? 6 : (b.move?.priority ?? 0);
@@ -192,7 +171,7 @@ function sortMovesByPriorityAndSpeed(
     const speedB = cardB?.currentStats.speed ?? 0;
 
     if (speedB !== speedA) return speedB - speedA;
-    return Math.random() - 0.5; // speed tie
+    return tieBreak.get(a)! - tieBreak.get(b)!;
   });
 }
 
@@ -368,6 +347,50 @@ function buildFaintMap(deck: BattleCard[]): {
 // MASTER TURN PROCESSOR
 // ---------------------------------------------------------------------------
 
+export function replacementSlots(deck: Deck[]): number[] {
+  const available = deck.slice(2).filter(card => card.currentStats.hp > 0).length;
+  return deck.slice(0, 2).flatMap((card, slot) => card.currentStats.hp <= 0 ? [slot] : []).slice(0, available);
+}
+
+export function validReplacements(deck: Deck[], ids: string[]): boolean {
+  return Array.isArray(ids) && ids.length === replacementSlots(deck).length &&
+    new Set(ids).size === ids.length &&
+    ids.every(id => deck.slice(2).some(card => card.deckid === id && card.currentStats.hp > 0));
+}
+
+// Fill both sides before firing entry abilities. This step never ticks the turn clock.
+export function replaceFainted(state: GameState, first: string[], second: string[]) {
+  if (state.phase !== "REPLACING" || !validReplacements(state.player1Deck, first) ||
+      !validReplacements(state.player2Deck, second)) {
+    throw new Error("Invalid reserve selection");
+  }
+  const incoming: BattleCard[] = [];
+  function fill(deck: Deck[], ids: string[]) {
+    const cards = deck.map(ensureBattleCard);
+    replacementSlots(deck).forEach((slot, index) => {
+      const reserve = cards.findIndex(card => card.deckid === ids[index]);
+      [cards[slot], cards[reserve]] = [cards[reserve], cards[slot]];
+      incoming.push(cards[slot]);
+    });
+    return cards;
+  }
+  const p1 = fill(state.player1Deck, first);
+  const p2 = fill(state.player2Deck, second);
+  const log: BattleLogEntry[] = [];
+  const player1Deck = p1 as unknown as Deck[];
+  const player2Deck = p2 as unknown as Deck[];
+  log.push({
+    type: "swap",
+    message: incoming.map(card => card.character.name).join(" & ") + " entered battle!",
+    deckUpdates: structuredClone({ player1Deck, player2Deck }),
+    delay: 850,
+  });
+  incoming.sort((a, b) => b.currentStats.speed - a.currentStats.speed);
+  for (const card of incoming) log.push(...triggerSwitchInForCard(card, p1, p2));
+  const newState: GameState = { ...state, player1Deck, player2Deck, phase: "SELECTING", log };
+  return { newState, log };
+}
+
 export function processTurn(
   currentState: GameState,
   selectedMoves: SelectedMove[]
@@ -406,6 +429,8 @@ export function processTurn(
       const leavingCard = active[aIdx];
       if (!enteringCard || enteringCard.currentHP <= 0) continue;
 
+      leavingCard.statStages = createDefaultStatStages();
+      leavingCard.currentStats = recalcCurrentStats(leavingCard);
       active[aIdx] = enteringCard;
       benched[bIdx] = leavingCard;
       const updated = [...active, ...benched];
@@ -444,7 +469,9 @@ export function processTurn(
       continue;
     }
 
-    const move = selection.move;
+    // Use the battle's saved exception definition for accuracy and cooldown.
+    const saved = attacker.character.movePool?.find(m => m.id === selection.move.id);
+    const move = saved && isException(saved) ? saved : selection.move;
     const remainingCd = attacker.moveCooldowns?.[move.name] ?? 0;
     if (remainingCd > 0) {
       log.push({
@@ -457,12 +484,18 @@ export function processTurn(
       continue;
     }
 
-    if ((move.cooldown ?? 0) > 0) {
-      usedMovesForCooldown.push({
-        card: attacker,
-        moveName: move.name,
-        cooldown: move.cooldown!,
-      });
+    const queueCooldown = () => {
+      if (move.cooldown && move.cooldown > 0) {
+        usedMovesForCooldown.push({ card: attacker, moveName: move.name, cooldown: move.cooldown });
+      }
+    };
+    if (isException(move)) {
+      log.push({ type: "move", actorDeckid: attacker.deckid, moveSound: move.moveSound,
+        message: attacker.character.name + " used " + move.name + "!", delay: 1100 });
+      const result = executeException(attacker, { "Player 1": p1Deck, "Player 2": p2Deck }, { ...selection, move });
+      log.push(result);
+      if (result.type !== "miss") queueCooldown();
+      continue;
     }
     const resolvedTargetIds = selection.targets
       .map((t) => resolveTargetCard(t, p1Deck, p2Deck)?.deckid)
@@ -476,19 +509,6 @@ export function processTurn(
       moveSound: move.moveSound,
       delay: 1100,
     });
-
-    // Accuracy check (0 = never misses, like Swift / Aerial Ace)
-    const accuracy = move.accuracy ?? 100;
-    if (accuracy > 0 && Math.random() * 100 >= accuracy) {
-      log.push({
-        type: "miss",
-        message: `${attacker.character.name}'s attack missed!`,
-        actorDeckid: attacker.deckid,
-        sound: "miss",
-        delay: 1000,
-      });
-      continue;
-    }
 
     const moveEffects = normalizeMoveEffects(move);
     const roles = Array.isArray(move.roles) ? move.roles : [];
@@ -504,11 +524,31 @@ export function processTurn(
     const partyMember =
       attackerSideActive.find((c) => c.deckid !== attacker.deckid && c.currentHP > 0) ?? null;
 
+    const enemies = attacker.player === "Player 1" ? p2Deck : p1Deck;
+    const spread = (move.target === "DOUBLE" || move.targetTypes?.includes("double")) &&
+      selection.targets.length === 2 && selection.targets.every(t => t.player !== attacker.player) &&
+      enemies.slice(0, 2).filter(c => c.currentHP > 0).length === 2;
     let anyTargetHit = false;
 
     for (const targetRef of selection.targets) {
       const defender = resolveTargetCard(targetRef, p1Deck, p2Deck);
       if (!defender || defender.currentHP <= 0) continue;
+
+      // Accuracy check (0 = never misses, like Swift / Aerial Ace)
+      const accuracy = move.accuracy ?? 100;
+      // Self-targeting moves keep their base chance. Roll separately for each other target.
+      const chance = attacker === defender ? accuracy
+        : hitChance(accuracy, attacker.statStages.accuracy, defender.statStages.evasiveness);
+      if (accuracy > 0 && Math.random() * 100 >= chance) {
+        log.push({
+          type: "miss",
+          message: `${attacker.character.name}'s attack missed ${defender.character.name}!`,
+          actorDeckid: attacker.deckid,
+          sound: "miss",
+          delay: 1000,
+        });
+        continue;
+      }
 
       // Check move-blocking abilities (Damp, etc.)
       const preventRes = abilityBattleEffects({
@@ -540,7 +580,7 @@ export function processTurn(
 
       if (isDamaging) {
         const isCrit = rollCritical(attacker);
-        damageDealt = calculateDamage(attacker, defender, move, isCrit);
+        damageDealt = Math.min(defender.currentHP, calculateDamage(attacker, defender, move, isCrit, spread));
 
         defender.currentHP = Math.max(0, defender.currentHP - damageDealt);
         defender.currentStats.hp = defender.currentHP;
@@ -703,6 +743,8 @@ export function processTurn(
       }
     }
 
+    if (anyTargetHit) queueCooldown();
+
     // Per-move SELF / PARTY_MEMBER effects & selfheal / healpartymember (run ONCE per move)
     if (anyTargetHit && attacker.currentHP > 0) {
       if (healAmount > 0 && roles.includes("selfheal")) {
@@ -831,7 +873,8 @@ export function processTurn(
     for (const eff of effectsAtSlot) {
       if (card && card.currentHP > 0 && eff.type === "hpeffect") {
         const pct = Math.abs(eff.amount);
-        const delta = Math.max(1, Math.floor((card.maxHP * pct) / 100));
+        const available = eff.mode === "heal" ? card.maxHP - card.currentHP : card.currentHP;
+        const delta = Math.min(available, Math.floor(card.maxHP * pct / 100));
 
         if (eff.mode === "heal") {
           card.currentHP = Math.min(card.maxHP, card.currentHP + delta);
@@ -903,6 +946,10 @@ export function processTurn(
   } else if (p2Faint.activeCount === 0) {
     winner = "Player 1";
     phase = "GAME_OVER";
+  }
+
+  if (phase !== "GAME_OVER" && (replacementSlots(p1Deck as unknown as Deck[]).length || replacementSlots(p2Deck as unknown as Deck[]).length)) {
+    phase = "REPLACING";
   }
 
   const newState: GameState = {

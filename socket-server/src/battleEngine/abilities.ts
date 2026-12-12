@@ -423,7 +423,7 @@ function handleOnTurnEnd(
 
     case "regeneration": {
       if (card.currentHP < card.maxHP) {
-        const heal = Math.max(1, Math.floor(card.maxHP * 0.05));
+        const heal = Math.min(card.maxHP - card.currentHP, Math.max(1, Math.floor(card.maxHP / 20)));
         result.triggered = true;
         result.hpChanges.push({ deckid: card.deckid, delta: heal });
         result.logEntries.push({

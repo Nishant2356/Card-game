@@ -35,7 +35,9 @@ export function processSecondaryEffect(
         ? partyMember
         : target;
 
-  if (!recipient || recipient.currentHP <= 0) return logs;
+  const dependsOnDamage = effect.type === "HEAL" || effect.type === "RECOIL";
+  if (dependsOnDamage && (damageDealt <= 0 || attacker.currentHP <= 0)) return logs;
+  if (!recipient || (!dependsOnDamage && recipient.currentHP <= 0)) return logs;
 
   // Shield Dust blocks secondary effects targeting the defender
   if (effect.target === "TARGET" && hasCardAbility(target, "shield_dust")) {
@@ -87,6 +89,7 @@ export function processSecondaryEffect(
 
     case "STAT_CHANGE": {
       for (const sc of effect.statChanges ?? []) {
+        if (sc.stat === "hp") continue;
         const res = applyStatStage(recipient.statStages, sc.stat, sc.stages);
         recipient.statStages = res.stages;
         recipient.currentStats = recalcCurrentStats(recipient);
@@ -104,7 +107,7 @@ export function processSecondaryEffect(
             targetDeckids: [recipient.deckid],
           });
         } else {
-          const absStages = Math.abs(sc.stages);
+          const absStages = Math.abs(res.actualChange);
           const magnitude =
             absStages >= 3
               ? sc.stages > 0
@@ -130,7 +133,8 @@ export function processSecondaryEffect(
 
     case "HEAL": {
       const fraction = effect.healFraction ?? 0.5;
-      const heal = Math.max(1, Math.floor(damageDealt * fraction));
+      const heal = Math.min(attacker.maxHP - attacker.currentHP, Math.max(1, Math.floor(damageDealt * fraction)));
+      if (heal <= 0) break;
       attacker.currentHP = Math.min(attacker.maxHP, attacker.currentHP + heal);
       attacker.currentStats.hp = attacker.currentHP;
       logs.push({
@@ -146,7 +150,7 @@ export function processSecondaryEffect(
 
     case "RECOIL": {
       const fraction = effect.recoilFraction ?? 0.33;
-      const recoil = Math.max(1, Math.floor(damageDealt * fraction));
+      const recoil = Math.min(attacker.currentHP, Math.max(1, Math.floor(damageDealt * fraction)));
       attacker.currentHP = Math.max(0, attacker.currentHP - recoil);
       attacker.currentStats.hp = attacker.currentHP;
       logs.push({

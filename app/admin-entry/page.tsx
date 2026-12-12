@@ -22,7 +22,7 @@ const MOVE_EFFECT_TAGS = ["buff", "debuff"];
 const TARGET_TYPES_LEGACY = ["single", "double", "select", "all", "self"];
 
 const ELEMENTS = ["normal", "fire", "water", "lightning", "dark", "psychic", "holy", "physical_force", "void"];
-const CATEGORIES_V2 = ["DAMAGE", "STATUS", "DAMAGE_STATUS"];
+const CATEGORIES_V2 = ["DAMAGE", "STATUS", "DAMAGE_STATUS", "EXCEPTION"];
 const TARGETS_V2 = ["SINGLE", "DOUBLE", "SELECT", "ALL", "SELF", "PARTY_MEMBER"];
 const EFFECT_TYPES: EffectType[] = [
   "STAT_CHANGE",
@@ -35,7 +35,7 @@ const EFFECT_TYPES: EffectType[] = [
   "HEAL",
   "RECOIL",
 ];
-const STATS: StatName[] = ["attack", "defense", "speed", "hp"];
+const STATS: StatName[] = ["attack", "defense", "spAttack", "spDefense", "speed", "accuracy", "evasiveness"];
 
 type StatStageRow = { stat: StatName; stage: number };
 
@@ -43,6 +43,8 @@ export default function AdminEntryPage() {
   const [tab, setTab] = useState<"move" | "character">("move");
   const [moves, setMoves] = useState<any[]>([]);
   const [characters, setCharacters] = useState<any[]>([]);
+  const [editingPool, setEditingPool] = useState<number | null>(null);
+  const [poolNames, setPoolNames] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   // ── Move Form State (1:1 with Prisma Move schema) ─────────────────────────
@@ -73,7 +75,6 @@ export default function AdminEntryPage() {
   const [exceptionHandler, setExceptionHandler] = useState("");
   const [moveSound, setMoveSound] = useState("");
   const [animation, setAnimation] = useState("");
-  const [relatedCharactersInput, setRelatedCharactersInput] = useState("");
   const [moveDesc, setMoveDesc] = useState("");
 
   // ── Character Form State (1:1 with Prisma Character schema) ───────────────
@@ -85,6 +86,8 @@ export default function AdminEntryPage() {
   const [hp, setHp] = useState(95);
   const [attack, setAttack] = useState(85);
   const [defense, setDefense] = useState(80);
+  const [spAttack, setSpAttack] = useState(85);
+  const [spDefense, setSpDefense] = useState(80);
   const [speed, setSpeed] = useState(90);
   const [primaryColor, setPrimaryColor] = useState("#6366f1");
   const [secondaryColor, setSecondaryColor] = useState("#312e81");
@@ -134,11 +137,6 @@ export default function AdminEntryPage() {
     if (!moveName.trim()) return toast.error("Move name is required");
     setSaving(true);
     try {
-      const relatedCharacters = relatedCharactersInput
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-
       const res = await fetch("/api/admin/moves", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -167,7 +165,6 @@ export default function AdminEntryPage() {
           exceptionHandler: exceptionHandler.trim() || null,
           moveSound: moveSound.trim() || null,
           animation: animation.trim() || null,
-          relatedCharacters,
           description: moveDesc.trim(),
         }),
       });
@@ -186,7 +183,6 @@ export default function AdminEntryPage() {
         setExceptionHandler("");
         setMoveSound("");
         setAnimation("");
-        setRelatedCharactersInput("");
         await loadData();
       }
     } finally {
@@ -195,6 +191,27 @@ export default function AdminEntryPage() {
   };
 
   // ── Submit Character ─────────────────────────────────────────────────────
+  const moveRefs = (names: string[]) => names.map(name => ({ id: moves.find(m => m.name === name).id, name }));
+
+  const savePool = async (id: number) => {
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/characters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, movePool: moveRefs(poolNames) }),
+      });
+      if (!response.ok) return toast.error("Could not save the move pool");
+      setEditingPool(null);
+      await loadData();
+      toast.success("Move pool saved");
+    } catch {
+      toast.error("Could not refresh the move pool");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleCreateCharacter = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!charName.trim()) return toast.error("Character name is required");
@@ -205,15 +222,7 @@ export default function AdminEntryPage() {
         .filter(Boolean)
         .map((ab) => ({ id: ab.id, name: ab.name, description: ab.description }));
 
-      const movePoolList = moves
-        .filter((m) => selectedMoveNames.includes(m.name))
-        .map((m) => ({
-          name: m.name,
-          type: m.moveType,
-          power: m.power,
-          accuracy: m.accuracy,
-          description: m.description || "",
-        }));
+      const movePoolList = moveRefs(selectedMoveNames);
 
       const res = await fetch("/api/admin/characters", {
         method: "POST",
@@ -224,7 +233,7 @@ export default function AdminEntryPage() {
           universe: charUniverse.trim() || "Multiverse",
           image: charImage.trim() || "/images/landing-bg.png",
           description: charDesc.trim(),
-          stats: { hp, attack, defense, speed },
+          stats: { hp, attack, defense, spAttack, spDefense, speed },
           abilities: abilitiesList,
           movePool: movePoolList,
           theme: {
@@ -456,8 +465,8 @@ export default function AdminEntryPage() {
                   {/* affectedStats, affectedStats2 & selfeffects (stage-based) */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {renderStatStageBuilder("affectedStats (role: support)", affectedStats, setAffectedStats)}
-                    {renderStatStageBuilder("affectedStats2 (role: supportpartymember)", affectedStats2, setAffectedStats2)}
-                    {renderStatStageBuilder("selfeffects (role: selfsupport)", selfeffects, setSelfeffects)}
+                    {renderStatStageBuilder("affectedStats2 (selfsupport or supportpartymember)", affectedStats2, setAffectedStats2)}
+                    {renderStatStageBuilder("selfeffects (selfsupport when affectedStats2 is empty or targets a partner)", selfeffects, setSelfeffects)}
                   </div>
 
                   {/* durationeffects (role: durationeffect) */}
@@ -646,10 +655,6 @@ export default function AdminEntryPage() {
                       <label className="text-xs text-white/70">animation (optional)</label>
                       <Input value={animation} onChange={(e) => setAnimation(e.target.value)} placeholder="e.g. slash_vfx" className={inputClass} />
                     </div>
-                    <div>
-                      <label className="text-xs text-white/70">relatedCharacters (comma-separated)</label>
-                      <Input value={relatedCharactersInput} onChange={(e) => setRelatedCharactersInput(e.target.value)} placeholder="e.g. 7, Gyutaro" className={inputClass} />
-                    </div>
                   </div>
 
                   <div>
@@ -673,6 +678,7 @@ export default function AdminEntryPage() {
                   <div key={m.id} className="p-2.5 rounded-lg bg-black/40 border border-white/10 flex justify-between items-center">
                     <div>
                       <div className="font-semibold text-sm">{m.name}</div>
+                      <p className="text-xs text-red-200">{m.relatedCharacters.map((c: { name: string }) => c.name).join(", ") || "Unassigned"}</p>
                       <div className="text-xs text-white/50">
                         {m.moveType} • Pwr {m.power} • Acc {m.accuracy}% • Contact: {m.contact ? "Yes" : "No"}
                       </div>
@@ -717,24 +723,20 @@ export default function AdminEntryPage() {
                     <Input value={charDesc} onChange={(e) => setCharDesc(e.target.value)} placeholder="Character lore..." className={inputClass} />
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                      <label className="text-xs text-white/70">stats.hp</label>
-                      <Input type="number" value={hp} onChange={(e) => setHp(Number(e.target.value))} className={inputClass} />
+                  <fieldset>
+                    <legend className="text-sm mb-2">Base stats · 1–255 each</legend>
+                    <p className="text-xs text-white/70 mb-3">Level 50 adds 75 to HP and 20 to each other stat.</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {([
+                        ["HP", hp, setHp], ["Attack", attack, setAttack], ["Defense", defense, setDefense],
+                        ["Sp. Attack", spAttack, setSpAttack], ["Sp. Defense", spDefense, setSpDefense], ["Speed", speed, setSpeed],
+                      ] as const).map(([label, value, setValue]) => (
+                        <label key={label} className="text-xs text-white/70">{label}
+                          <Input type="number" min={1} max={255} required value={value} onChange={e => setValue(Number(e.target.value))} className={inputClass} />
+                        </label>
+                      ))}
                     </div>
-                    <div>
-                      <label className="text-xs text-white/70">stats.attack</label>
-                      <Input type="number" value={attack} onChange={(e) => setAttack(Number(e.target.value))} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className="text-xs text-white/70">stats.defense</label>
-                      <Input type="number" value={defense} onChange={(e) => setDefense(Number(e.target.value))} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className="text-xs text-white/70">stats.speed</label>
-                      <Input type="number" value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className={inputClass} />
-                    </div>
-                  </div>
+                  </fieldset>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
@@ -797,7 +799,7 @@ export default function AdminEntryPage() {
                                 : "bg-white/5 border-white/15 text-white/70 hover:bg-white/10"
                             }`}
                           >
-                            {m.name} ({m.power})
+                            #{m.id} {m.name}
                           </button>
                         );
                       })}
@@ -821,6 +823,25 @@ export default function AdminEntryPage() {
                     <img src={c.image} alt={c.name} className="w-10 h-10 rounded object-cover" />
                     <div className="min-w-0">
                       <div className="font-semibold text-sm truncate">{c.name}</div>
+                      {editingPool === c.id ? (
+                        <fieldset disabled={saving} className="my-2 space-y-2">
+                          <legend className="text-xs text-white/70">The first four moves are equipped by default.</legend>
+                          {moves.map(move => (
+                            <label key={move.id} className="flex items-center gap-2 text-xs">
+                              <input type="checkbox" checked={poolNames.includes(move.name)}
+                                onChange={() => toggleItem(poolNames, setPoolNames, move.name)} />
+                              {move.name}
+                            </label>
+                          ))}
+                          <Button size="sm" onClick={() => savePool(c.id)}>Save pool</Button>
+                          <Button variant="ghost" size="sm" onClick={() => setEditingPool(null)}>Cancel</Button>
+                        </fieldset>
+                      ) : (
+                        <button className="text-xs text-red-200 underline" disabled={editingPool !== null} onClick={() => {
+                          setEditingPool(c.id);
+                          setPoolNames(c.movePool.map((move: { name: string }) => move.name));
+                        }}>Edit move pool ({c.movePool.length})</button>
+                      )}
                       <div className="text-xs text-white/50 truncate">
                         {c.universe} • {Array.isArray(c.abilities) ? c.abilities.map((a: any) => a.name).join(", ") : ""}
                       </div>
