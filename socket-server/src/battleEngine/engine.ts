@@ -78,6 +78,7 @@ export function ensureBattleCard(card: Deck | BattleCard): BattleCard {
     hasFlinched: anyCard.hasFlinched ?? false,
     sleepTurns: anyCard.sleepTurns ?? 0,
     moveCooldowns: anyCard.moveCooldowns ? { ...anyCard.moveCooldowns } : {},
+    lockedMoveIds: [...(card.lockedMoveIds ?? [])],
     activeDurationEffects: Array.isArray(anyCard.activeDurationEffects)
       ? anyCard.activeDurationEffects.map((e: any) => ({ ...e }))
       : [],
@@ -297,6 +298,7 @@ export function triggerBattleStartSwitchIns(
 ): { newState: GameState; log: BattleLogEntry[] } {
   const p1Deck: BattleCard[] = currentState.player1Deck.map(ensureBattleCard);
   const p2Deck: BattleCard[] = currentState.player2Deck.map(ensureBattleCard);
+  for (const card of [...p1Deck, ...p2Deck]) card.lockedMoveIds = [];
   const allActive = [...p1Deck.slice(0, 2), ...p2Deck.slice(0, 2)].sort(
     (a, b) => (b.currentStats.speed ?? 0) - (a.currentStats.speed ?? 0)
   );
@@ -472,6 +474,11 @@ export function processTurn(
     // Use the battle's saved exception definition for accuracy and cooldown.
     const saved = attacker.character.movePool?.find(m => m.id === selection.move.id);
     const move = saved && isException(saved) ? saved : selection.move;
+    if (attacker.lockedMoveIds?.includes(move.id)) {
+      log.push({ type: "miss", actorDeckid: attacker.deckid,
+        message: move.name + " has already been used successfully this battle!" });
+      continue;
+    }
     const remainingCd = attacker.moveCooldowns?.[move.name] ?? 0;
     if (remainingCd > 0) {
       log.push({

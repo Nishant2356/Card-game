@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ArrowRight, AudioLines, BookOpen, DoorOpen, Layers3, Play, Swords, VolumeX, X, Zap } from "lucide-react";
+import { ArrowRight, AudioLines, Bot, BookOpen, DoorOpen, Layers3, Play, Swords, VolumeX, X, Zap } from "lucide-react";
 
 const features = [
   { icon: Layers3, title: "Build your deck", text: "Assemble a squad of four fighters with complementary abilities." },
@@ -40,8 +40,9 @@ export default function LandingPage() {
           <h1 id="game-title">ANIME<br/><em>CLASH</em></h1>
           <p>Build your deck. Summon your legends.<br/>Challenge a rival in tactical 1v1 card battles.</p>
           <div className="landing-actions">
-            <Link className="landing-play" href="/create-room-page"><Play size={16} fill="currentColor"/>Enter the arena<ArrowRight size={17}/></Link>
+            <Link className="landing-play" href="/create-room-page"><Play size={16} fill="currentColor"/>Create room<ArrowRight size={17}/></Link>
             <Link className="landing-join" href="/join-room-page"><DoorOpen size={17}/>Join a room</Link>
+            <Link className="landing-join landing-solo" href="/solo"><Bot size={18}/>Play vs Bot</Link>
           </div>
         </div>
         <div className="landing-caption" aria-hidden="true"><i/> THE CRIMSON RONIN</div>
@@ -53,7 +54,7 @@ export default function LandingPage() {
       <dialog className="landing-dialog" ref={guide} aria-labelledby="guide-title" onClick={e => {if (e.target === guide.current) guide.current?.close();}}>
         <div><button className="landing-close" onClick={() => guide.current?.close()} aria-label="Close guide"><X/></button>
           <BookOpen color="#ff5645"/><h2 id="guide-title">How to play</h2>
-          <ol><li><strong>Meet in a room</strong>Create a room and share its ID. Your rival can enter it through Join a room.</li><li><strong>Choose four fighters</strong>Confirm your squad in battle preparation. Once both teams are ready, start the match.</li><li><strong>Win the duel</strong>Choose moves and swap fighters to counter your rival. Defeat their team to win.</li></ol>
+          <ol><li><strong>Choose your opponent</strong>Play vs Bot for a solo match, or create a room and share its ID with a friend.</li><li><strong>Choose four fighters</strong>Confirm your squad in battle preparation. Once both teams are ready, start the match.</li><li><strong>Win the duel</strong>Choose moves and swap fighters to counter your rival. Defeat their team to win.</li></ol>
           <Link className="landing-play" href="/create-room-page">Create a room <ArrowRight size={17}/></Link>
         </div>
       </dialog>

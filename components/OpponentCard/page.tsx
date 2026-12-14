@@ -33,7 +33,7 @@ export default function OpponentCard({
     const cardHeight = "280px";
 
     const glowStyle = isGlowing
-        ? { boxShadow: `0 0 20px 10px rgba(0, 255, 0, 0.7)` }
+        ? { boxShadow: `0 0 12px 2px ${theme.primaryColor}, 0 0 32px 7px ${theme.glowColor}` }
         : isTargetGlowing
             ? { boxShadow: `0 0 20px 10px rgba(255, 0, 0, 0.7)` }
             : { boxShadow: `0 0 20px ${theme.glowColor}` };

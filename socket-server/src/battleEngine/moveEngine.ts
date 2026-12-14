@@ -26,6 +26,7 @@ const shadowExtraction: Handler = (actor, teams, targets, move) => {
   if (Math.random() * 100 >= move.accuracy) {
     return { type: "miss", sound: "miss", message: "Shadow Extraction failed!" };
   }
+  actor.lockedMoveIds = [...(actor.lockedMoveIds ?? []), SHADOW_EXTRACTION];
   target.currentHP = Math.max(1, Math.floor(target.maxHP * 30 / 100));
   target.status = null;
   target.sleepTurns = 0;

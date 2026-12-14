@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
 
 export const useSocket = () => {
+  const solo = usePathname().startsWith("/solo");
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
+    if (solo) return;
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:3001';
     const socketIo = io(socketUrl, {
       reconnection: true,
@@ -25,7 +28,7 @@ export const useSocket = () => {
     return () => {
       socketIo.disconnect();
     };
-  }, []);
+  }, [solo]);
 
-  return socket;
+  return solo ? null : socket;
 };

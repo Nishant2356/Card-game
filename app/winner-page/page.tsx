@@ -7,16 +7,19 @@ import { ArrowRight, Trophy } from "lucide-react";
 import { ArenaBrand } from "@/components/ArenaFrame";
 
 function Result() {
-  const winner = useSearchParams().get("winner")?.trim();
+  const params = useSearchParams();
+  const solo = params.get("mode") === "solo";
+  const winner = params.get("winner")?.trim();
   return (
     <main className="arena-result">
       <ArenaBrand/>
       <section>
         <span className="trophy-seal"><Trophy size={44} strokeWidth={1.4}/></span>
         <p className="result-label">Match result</p>
-        <h1>Battle over</h1>
-        <p className="champion">{winner ? <><strong>{winner}</strong> wins the duel.</> : "The duel has ended."}</p>
-        <Link className="arena-action" href="/">Play again <ArrowRight size={17}/></Link>
+        <h1>{solo ? winner === "Player 1" ? "Victory" : winner === "Player 2" ? "Defeat" : "Draw" : "Battle over"}</h1>
+        <p className="champion">{solo ? winner === "Player 1" ? "You defeated the Arena Bot." : winner === "Player 2" ? "Arena Bot won the duel." : "Both squads fell." : winner ? <><strong>{winner}</strong> wins the duel.</> : "The duel has ended."}</p>
+        <Link className="arena-action" href={solo ? "/solo" : "/"}>Play again <ArrowRight size={17}/></Link>
+        {solo && <Link className="block mt-5 underline" href="/">Back to arena</Link>}
       </section>
     </main>
   );

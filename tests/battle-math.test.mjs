@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateDamage } from "../socket-server/src/battleEngine/damage.ts";
-import { ensureBattleCard, processTurn, replaceFainted, replacementSlots } from "../socket-server/src/battleEngine/engine.ts";
+import { ensureBattleCard, processTurn, replaceFainted, replacementSlots, triggerBattleStartSwitchIns } from "../socket-server/src/battleEngine/engine.ts";
 import { applyStatStage, battleStats, getStatValue, hitChance, recalcCurrentStats } from "../socket-server/src/battleEngine/statStages.ts";
 import { getLocalCharacters } from "../lib/localDb.ts";
+import { strikeCue } from "../lib/battleEngine/shardStrike.ts";
 
 function fighter(player, hp = 200) {
   const stats = { hp: 200, attack: 100, defense: 100, speed: 100, spAttack: 150, spDefense: 100 };
@@ -14,6 +15,46 @@ function fighter(player, hp = 200) {
 }
 
 const move = { name: "Test", category: "DAMAGE", power: 70, accuracy: 100, moveType: "physical" };
+
+test("one shard per connected target, including criticals, with no extra shard for recoil or misses", t => {
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  const actor = fighter("Player 1");
+  const enemies = [fighter("Player 2"), { ...fighter("Player 2"), deckid: "other" }];
+  const run = () => processTurn({ round: 1, player1Deck: [actor], player2Deck: enemies }, [{
+    player: actor.player, deckid: actor.deckid,
+    move: { ...move, accuracy: 90, target: "DOUBLE", effects: [{ type: "RECOIL", target: "SELF", chance: 100 }] },
+    targets: enemies.map(({ player, deckid }, targetIndex) => ({ player, deckid, targetIndex })),
+  }]).log.map(strikeCue).filter(Boolean);
+  for (roll of [0, 0.5]) {
+    assert.deepEqual(run(), enemies.map(card => ({
+      source: actor.deckid, target: card.deckid, critical: roll === 0,
+    })));
+  }
+  roll = 0.95;
+  assert.deepEqual(run(), []);
+});
+
+test("special stat toasts show both changes in order, including partial and capped stages", () => {
+  const a = fighter("Player 1"), b = fighter("Player 2");
+  b.statStages.spDefense = 5;
+  const action = {
+    player: a.player, deckid: a.deckid,
+    targets: [{ player: b.player, deckid: b.deckid, targetIndex: 0 }],
+    move: { ...move, category: "STATUS", power: 0, roles: ["support"],
+      affectedStats: [{ stat: "spAttack", stage: -2 }, { stat: "spDefense", stage: 2 }] },
+  };
+  const result = processTurn({ round: 1, player1Deck: [a], player2Deck: [b] }, [action]);
+  const effects = result.log.filter(e => e.type === "effect");
+  assert.deepEqual(effects.map(e => e.message), [
+    "Player 2's Special Attack fell (-2)!",
+    "Player 2's Special Defense rose (+1)!",
+  ]);
+  assert.deepEqual(effects.map(e => e.sound), ["stat_down", "stat_up"]);
+  assert.ok(effects.every(e => e.delay >= 1500 && e.targetDeckids[0] === b.deckid));
+  const repeat = processTurn(result.newState, [action]);
+  assert.ok(repeat.log.some(e => e.message.includes("Special Defense can't go any higher")));
+});
 
 test("level 50 attributes and all thirteen stage ratios", () => {
   const stats = battleStats({ hp: 106, attack: 110, defense: 90, speed: 130, spAttack: 154, spDefense: 90 });
@@ -116,7 +157,7 @@ test("Shadow Extraction rolls once for a single fainted fighter on either field 
   assert.equal(extraction.category, "EXCEPTION");
   assert.deepEqual(extraction.targetTypes, ["single"]);
   assert.equal(extraction.accuracy, 50);
-  assert.equal(extraction.cooldown, 3);
+  assert.equal(extraction.cooldown, 0);
   let roll = 0.49999;
   t.mock.method(Math, "random", () => roll);
   const actor = fighter("Player 1");
@@ -158,7 +199,7 @@ test("Shadow Extraction rolls once for a single fainted fighter on either field 
   const unknown = cast([{ player: "Player 2", deckid: "Player 2", targetIndex: 0 }], undefined,
     { ...extraction, id: 999, power: 999 });
   assert.equal(unknown.newState.player2Deck[0].currentHP, 200);
-  assert.equal(newState.player1Deck[0].moveCooldowns[extraction.name], 3);
+  assert.deepEqual(newState.player1Deck[0].lockedMoveIds, [21]);
   roll = 0.5;
   const miss = cast([target], false, { ...extraction, accuracy: 100, cooldown: 0 });
   assert.equal(miss.newState.player1Deck[1].currentHP, 0);
@@ -169,12 +210,25 @@ test("Shadow Extraction rolls once for a single fainted fighter on either field 
   let state = processTurn(miss.newState, [retry]).newState;
   assert.equal(state.player1Deck[1].currentHP, 54);
   retry.targets = [opponent];
-  for (const remaining of [3, 2, 1]) {
-    assert.equal(state.player1Deck[0].moveCooldowns[extraction.name], remaining);
-    state = processTurn(state, [retry]).newState;
-    assert.equal(state.player2Deck[1].currentHP, 0);
+  const reserve = { ...fighter("Player 1"), deckid: "reserve" };
+  state.player1Deck.push(reserve);
+  for (const [outgoing, incoming] of [[actor, reserve], [reserve, actor]]) {
+    state = processTurn(state, [{ player: actor.player, deckid: outgoing.deckid, actionType: "swap",
+      swapTarget: { activeIndex: 0, benchIndex: 0, benchDeckid: incoming.deckid } }]).newState;
   }
-  assert.equal(processTurn(state, [retry]).newState.player2Deck[1].currentHP, 60);
+  // The opposing caster can revive Jinwoo, but that must not restore his spent use.
+  const rival = state.player2Deck[0];
+  rival.character.movePool = [extraction];
+  state.player1Deck[0].currentHP = 0;
+  state = processTurn(state, [{ ...retry, player: rival.player, deckid: rival.deckid,
+    targets: [{ player: actor.player, deckid: actor.deckid, targetIndex: 0 }] }]).newState;
+  assert.equal(state.player1Deck[0].currentHP, 60);
+  for (let i = 0; i < 5; i++) state = processTurn(state, []).newState;
+  const blocked = processTurn(JSON.parse(JSON.stringify(state)), [retry]);
+  assert.equal(blocked.newState.player2Deck[1].currentHP, 0);
+  assert.ok(blocked.log.some(e => e.message.includes("already been used")));
+  const fresh = triggerBattleStartSwitchIns(state).newState;
+  assert.equal(processTurn(fresh, [retry]).newState.player2Deck[1].currentHP, 60);
 });
 
 test("regular moves start cooldown only when at least one target is hit", t => {

@@ -268,8 +268,8 @@
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 70,
-      "accuracy": 95,
+      "power": 60,
+      "accuracy": 90,
       "healamount": 0,
       "targetTypes": [
         "double"
@@ -286,7 +286,7 @@
           "name": "Akaza"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Strike two targets with a physical shockwave. Damage per target drops when you target both enemies. 60 power, 90% accuracy per target.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0
@@ -321,7 +321,7 @@
           "name": "Sukuna"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Slash one target from a distance. This physical attack uses your Attack against their Defense. 70 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0
@@ -360,7 +360,7 @@
           "name": "Sukuna"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Cut through one target using Special Attack against Special Defense. 70 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0
@@ -399,7 +399,7 @@
           "name": "Sukuna"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Fire a powerful physical attack at one target without making contact. 120 power, 90% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0
@@ -447,7 +447,7 @@
           "name": "Sukuna"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Mark two slots for 3 turns. At each turn's end, starting this turn, whoever occupies a marked slot loses 10% of their max HP. Switching won't clear it. 100% accuracy. 3-turn cooldown.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 3
@@ -483,10 +483,10 @@
           "name": "Muzan Kibutsuji"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Hit one target with a physical attack. On a hit, restore up to 25 HP to the user, regardless of damage dealt. 50 power, 95% accuracy. 2-turn cooldown.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 2
     },
     {
       "id": 7,
@@ -522,7 +522,7 @@
           "name": "Muzan Kibutsuji"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Send a shockwave at one target. Deals physical damage without making contact. 60 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0
@@ -557,7 +557,7 @@
           "name": "Muzan Kibutsuji"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Strike two targets with a physical attack. Each takes less damage when you target both enemies. 70 power, 95% accuracy per target.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0
@@ -604,10 +604,10 @@
           "name": "Muzan Kibutsuji"
         }
       ],
-      "description": "Akaza taps into his demon physiology to rapidly regenerate wounds, recovering a portion of his health.",
+      "description": "Raise your Attack and Defense by 1 stage each until you switch out. 100% accuracy. 2-turn cooldown.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 2
     },
     {
       "id": 10,
@@ -621,7 +621,7 @@
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 50,
+      "power": 60,
       "accuracy": 100,
       "healamount": 0,
       "targetTypes": [
@@ -639,7 +639,7 @@
           "name": "Satoru Gojo"
         }
       ],
-      "description": "A powerful attraction-based technique that creates a vacuum by pulling matter together, crushing anything caught in its path.",
+      "description": "Focus a special attack on one target. Uses your Special Attack against their Special Defense. 60 power, 100% accuracy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 0
@@ -678,7 +678,7 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [],
-      "description": "Muzan slashes with hardened, bladed tendrils of blood, damaging two targets and inflicting a bleeding effect over time.",
+      "description": "Slash one target at close range. Deals special damage in a single hit. 70 power, 80% accuracy.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0
@@ -719,7 +719,7 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [],
-      "description": "Muzan accelerates his regeneration by rapidly dividing cells, healing himself and temporarily boosting his speed.",
+      "description": "Raise your Speed by 1 stage until you switch out, helping you act earlier in later turns. 90% accuracy.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0
@@ -757,7 +757,7 @@
       "moveSound": "compass_needle.mp3",
       "animation": null,
       "relatedCharacters": [],
-      "description": "Muzan lashes out with whip-like appendages made from his flesh, dealing heavy damage and reducing the target's defenses.",
+      "description": "Whip one target for physical damage and lower their Defense by 1 stage, making later physical hits stronger. 80 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:47:36.665Z",
       "updatedAt": "2025-08-06T14:47:36.665Z",
       "cooldown": 0
@@ -774,8 +774,8 @@
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 70,
-      "accuracy": 85,
+      "power": 60,
+      "accuracy": 90,
       "healamount": 0,
       "targetTypes": [
         "double"
@@ -792,7 +792,7 @@
           "name": "Akaza"
         }
       ],
-      "description": "Akaza strikes the air with such force that shockwaves ripple outward, damaging all opponents in range.",
+      "description": "Fire a special attack at two targets without making contact. Damage per target drops when you target both enemies. 60 power, 90% accuracy each.",
       "createdAt": "2025-08-06T14:14:53.766Z",
       "updatedAt": "2025-08-06T14:14:53.766Z",
       "cooldown": 0
@@ -814,10 +814,10 @@
       "affectedStats": [
         {
           "stat": "attack",
-          "stage": -2
+          "stage": -1
         },
         {
-          "stat": "defense",
+          "stat": "spAttack",
           "stage": -1
         },
         {
@@ -826,12 +826,7 @@
         }
       ],
       "affectedStats2": [],
-      "selfeffects": [
-        {
-          "stat": "attack",
-          "stage": 1
-        }
-      ],
+      "selfeffects": [],
       "power": 0,
       "accuracy": 80,
       "healamount": 0,
@@ -850,7 +845,7 @@
           "name": "Satoru Gojo"
         }
       ],
-      "description": "Gojo's Domain Expansion that overwhelms opponents' senses, drastically reducing their ability to act effectively.",
+      "description": "Choose one or more fighters. On a hit, lower that fighter's Attack, Special Attack and Speed by 1 stage each until they switch out. 80% accuracy per target. 3-turn cooldown.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 3
@@ -880,7 +875,7 @@
       "moveSound": null,
       "animation": null,
       "relatedCharacters": [],
-      "description": "Using countless extending arms, Muzan strikes every enemy in range with terrifying speed and precision.",
+      "description": "Hit every other active fighter, including your ally, with a physical attack. 70 power, 90% accuracy per fighter.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0
@@ -915,7 +910,7 @@
           "name": "Satoru Gojo"
         }
       ],
-      "description": "A devastating technique created by combining Lapse: Blue and Reversal: Red, erasing everything in its path with immense destructive energy.",
+      "description": "Blast one target for special damage. On a hit, there's a 30% chance to lower their Defense by 1 stage. 100 power, 80% accuracy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 0
@@ -939,7 +934,7 @@
         },
         {
           "stat": "speed",
-          "stage": 2
+          "stage": 1
         }
       ],
       "affectedStats2": [],
@@ -953,7 +948,7 @@
       "moveType": "special",
       "contact": false,
       "exceptionHandler": null,
-      "moveSound": "compass_needle.mp3",
+      "moveSound": "",
       "animation": null,
       "relatedCharacters": [
         {
@@ -961,10 +956,10 @@
           "name": "Akaza"
         }
       ],
-      "description": "Akaza spins rapidly to detect enemy movements, enhancing his own speed and strength while striking with a devastating blow.",
+      "description": "Act before normal-priority moves and raise your Attack and Speed by 1 stage each until you switch out. 100% accuracy. 2-turn cooldown.",
       "createdAt": "2025-08-06T13:59:51.622Z",
       "updatedAt": "2025-08-06T13:59:51.622Z",
-      "cooldown": 0
+      "cooldown": 2
     },
     {
       "id": 19,
@@ -973,16 +968,14 @@
         "target"
       ],
       "roles": [
-        "damage",
-        "selfheal",
-        "healpartymember"
+        "damage"
       ],
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 50,
+      "power": 60,
       "accuracy": 100,
-      "healamount": 40,
+      "healamount": 0,
       "targetTypes": [
         "single"
       ],
@@ -990,7 +983,7 @@
       "moveType": "special",
       "contact": false,
       "exceptionHandler": null,
-      "moveSound": "compass_needle.mp3",
+      "moveSound": "",
       "animation": null,
       "relatedCharacters": [
         {
@@ -998,7 +991,7 @@
           "name": "Satoru Gojo"
         }
       ],
-      "description": "A repulsion-based technique that releases explosive force, sending everything away with overwhelming destructive energy.",
+      "description": "Blast one target with a ranged special attack that avoids contact effects. 60 power, 100% accuracy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 0
@@ -1015,7 +1008,7 @@
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 80,
+      "power": 90,
       "accuracy": 100,
       "healamount": 0,
       "targetTypes": [
@@ -1033,7 +1026,7 @@
           "name": "Akaza"
         }
       ],
-      "description": "A straight and overwhelming punch infused with destructive energy, meant to annihilate the opponent with raw force.",
+      "description": "Punch one target for heavy physical damage. This move makes contact. 90 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:03:58.813Z",
       "updatedAt": "2025-08-06T14:03:58.813Z",
       "cooldown": 0
@@ -1069,10 +1062,10 @@
           "name": "Sung Jinwoo"
         }
       ],
-      "description": "50% chance to revive one fainted fighter from either team, on the field or bench, with 30% of its maximum HP. A successful revival starts a 3-turn cooldown.",
+      "description": "Choose one fainted fighter from either team, on the field or bench. You have a 50% chance to revive them on their team with 30% of max HP. Retry after a miss. One success per battle.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
-      "cooldown": 3
+      "cooldown": 0
     },
     {
       "id": 22,
@@ -1112,7 +1105,7 @@
           "name": "Sung Jinwoo"
         }
       ],
-      "description": "Unleashes a terrifying roar that paralyzes and intimidates foes.",
+      "description": "Choose one or more fighters. On a hit, lower that fighter's Attack by 1 stage until they switch out. 95% accuracy per target. 1-turn cooldown.",
       "cooldown": 1
     },
     {
@@ -1153,7 +1146,7 @@
           "name": "Sung Jinwoo"
         }
       ],
-      "description": "Masks his physical and magical presence so enemies cannot detect him.",
+      "description": "Raise your evasion by 1 stage until you switch out. At neutral stages, a move with 100 accuracy now has a 75% chance to hit you. 95% accuracy.",
       "cooldown": 0
     },
     {
@@ -1187,7 +1180,7 @@
           "name": "Sung Jinwoo"
         }
       ],
-      "description": " Delivers high-damage critical strikes and rapid blade attacks",
+      "description": "Rush one target with a dagger strike. Deals physical damage on contact. 80 power, 100% accuracy.",
       "cooldown": 0
     },
     {
@@ -1221,7 +1214,7 @@
           "name": "Sung Jinwoo"
         }
       ],
-      "description": "unleashes an ultra-fast flurry of chained slashes aimed directly at an enemy's vital points to tear them apart",
+      "description": "Slash two targets for special damage. Each takes less damage when you target both enemies. 70 power, 100% accuracy per target.",
       "cooldown": 0
     }
   ]

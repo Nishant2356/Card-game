@@ -94,6 +94,23 @@ export function processSecondaryEffect(
         recipient.statStages = res.stages;
         recipient.currentStats = recalcCurrentStats(recipient);
 
+        if (sc.stat === "spAttack" || sc.stat === "spDefense") {
+          const label = sc.stat === "spAttack" ? "Special Attack" : "Special Defense";
+          const delta = res.actualChange;
+          if (!delta && !res.atLimit) continue;
+          const change = res.atLimit
+            ? `can't go any ${res.atLimit === "max" ? "higher" : "lower"}`
+            : delta > 0 ? `rose (+${delta})` : `fell (${delta})`;
+          logs.push({
+            type: "effect",
+            message: `${recipient.character.name}'s ${label} ${change}!`,
+            targetDeckids: [recipient.deckid],
+            delay: 1600,
+            sound: res.atLimit ? undefined : delta > 0 ? "stat_up" : "stat_down",
+          });
+          continue;
+        }
+
         if (res.atLimit === "max") {
           logs.push({
             type: "effect",

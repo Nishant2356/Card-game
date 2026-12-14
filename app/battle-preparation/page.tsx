@@ -4,7 +4,8 @@ import { Plus, Swords } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { createBotTeam } from "@/lib/battleEngine/bot";
+import { usePathname, useRouter } from "next/navigation";
 import CharacterSelectionModal from "../../components/modals/CharacterSelectionModal";
 import { useSocketContext } from "@/context/SocketContext";
 import { PlayerType } from "@/app/types";
@@ -20,6 +21,8 @@ interface Player {
 }
 
 export default function BattlePreparation() {
+  const solo = usePathname() === "/solo";
+  const [botError, setBotError] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [teams, setTeams] = useState<any[]>([]);
   const router = useRouter();
@@ -32,6 +35,20 @@ export default function BattlePreparation() {
   const isHost = myRole === "Player 1";
 
   useEffect(() => {
+    if (solo) {
+      const controller = new AbortController();
+      fetch("/api/characters", { signal: controller.signal })
+        .then(res => {
+          if (!res.ok) throw new Error("Roster unavailable");
+          return res.json();
+        })
+        .then(roster => {
+          const bot = createBotTeam(roster);
+          if (!controller.signal.aborted) setTeams(prev => [...prev.filter(t => t.player !== bot.player), bot]);
+        })
+        .catch(() => { if (!controller.signal.aborted) setBotError(true); });
+      return () => controller.abort();
+    }
     if (!socket) return;
 
     const handlePlayerJoined = ({ players }: { players: Player[] }) => {
@@ -61,14 +78,15 @@ export default function BattlePreparation() {
       socket.off("teamSelected", handleTeamSelected);
       socket.off("goToBattle", handleGoToBattle);
     };
-  }, [socket, myRoomId, router, setPlayerMap]);
+  }, [solo, socket, myRoomId, router, setPlayerMap]);
 
   const handleOpenModal = () => {
     setOpenModal(true);
   };
 
   const handleConfirmSelection = (player: string, characters: any[]) => {
-    socket?.emit("teamSelected", { characters, roomId: myRoomId });
+    if (solo) setTeams(prev => [...prev.filter(t => t.player !== player), { player, characters }]);
+    else socket?.emit("teamSelected", { characters, roomId: myRoomId });
     setOpenModal(false);
   };
 
@@ -80,6 +98,11 @@ export default function BattlePreparation() {
 
   const goToBattle = () => {
     if (!isHost || !bothReady) return;
+    if (solo) {
+      sessionStorage.setItem("soloTeams", JSON.stringify(teams));
+      router.push("/solo/battle");
+      return;
+    }
     localStorage.setItem("battleTeams", JSON.stringify(teams));
     socket?.emit("goToBattle", myRoomId);
     router.push("/battle-page");
@@ -92,10 +115,10 @@ export default function BattlePreparation() {
           <div className="arena-sign" aria-hidden="true"><Swords size={27}/></div>
           <div>
             <h1 className="text-2xl md:text-3xl text-white font-extrabold">
-              Squad selection
+              {solo ? "Solo battle" : "Squad selection"}
             </h1>
             <p className="text-sm text-white/70 mt-1">
-              Assemble your 4-character squad — your picks stay hidden until battle!
+              {solo ? "Choose four fighters to face a randomly selected bot squad." : "Assemble your 4-character squad. Your picks stay hidden until battle!"}
             </p>
           </div>
         </div>
@@ -175,7 +198,7 @@ export default function BattlePreparation() {
             </p>
           </div>
 
-          {/* Status indicators */}
+          {botError && <p role="alert">Could not build a bot squad. <a className="underline" href="/solo">Try again</a></p>}
           <div className="space-y-3">
             <div
               className={`flex items-center justify-between px-4 py-3 rounded-xl border ${
@@ -197,7 +220,7 @@ export default function BattlePreparation() {
                   : "bg-white/5 border-white/10 text-white/60"
               }`}
             >
-              <span className="text-sm font-medium">Opponent ({opponentRole})</span>
+              <span className="text-sm font-medium">{solo ? "Arena Bot" : "Opponent (" + opponentRole + ")"}</span>
               <span className="text-xs font-bold uppercase">
                 {opponentReady ? "Selected ✓" : "Selecting..."}
               </span>
@@ -215,7 +238,7 @@ export default function BattlePreparation() {
                   : "bg-white/5 text-white/40 cursor-not-allowed"
               }`}
             >
-              {bothReady ? "Start Battle" : "Waiting for both teams..."}
+              {bothReady ? "Start Battle" : solo ? "Choose your squad" : "Waiting for both teams..."}
             </Button>
           ) : (
             <div className="text-center py-3 px-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white/70">

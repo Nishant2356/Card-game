@@ -297,6 +297,7 @@ export type BattleCard = {
   hasFlinched?: boolean;     // set by FLINCH effect; cleared at start of next turn
   sleepTurns?: number;       // how many turns remaining of sleep
   moveCooldowns?: { [moveName: string]: number }; // remaining cooldown turns per move
+  lockedMoveIds?: Move["id"][];
   activeDurationEffects?: ActiveDurationEffect[]; // per-turn duration effects (e.g. Blizzard hpeffect)
 };
 
@@ -306,6 +307,7 @@ export type BattleCard = {
  * Will be migrated in Step 9 (UI replay refactor).
  */
 export type Deck = {
+  lockedMoveIds?: Move["id"][];
   deckid: string;
   player: PlayerType;
   character: Character & { selectedMoves: any[] };

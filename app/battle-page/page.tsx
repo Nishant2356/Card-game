@@ -9,7 +9,9 @@ import { Move, Character } from "../types";
 import DeckModal from "../../components/modals/DeckModal";
 import toast, { Toaster } from "react-hot-toast";
 import { v4 as uuidv4 } from 'uuid';
-import { useRouter } from "next/navigation";
+import { botActions, botReplacements, switchAction } from "@/lib/battleEngine/bot";
+import { queueStrike } from "@/lib/battleEngine/shardStrike";
+import { usePathname, useRouter } from "next/navigation";
 import TargetSelectionModal from "../../components/modals/TargetSelectionModal";
 import SwapSelectorModal from "../../components/modals/SwapSelectorModal";
 import OpponentCard from "@/components/OpponentCard/page";
@@ -18,7 +20,23 @@ import { useSocketContext } from "@/context/SocketContext";
 import ReplacementModal from "@/components/modals/ReplacementModal";
 import { processTurn, replaceFainted, replacementSlots, targetsFaintedFighter, triggerBattleStartSwitchIns } from "@/lib/battleEngine/engine";
 
+function playBattleSfx(entry: BattleLogEntry, includeMoveClips: boolean) {
+  const src = entry.sound
+    ? `/sounds/battle/${entry.sound}.wav`
+    : includeMoveClips && entry.moveSound
+      ? `/sounds/moves/${encodeURIComponent(entry.moveSound)}`
+      : null;
+  if (!src) return;
+  const audio = new Audio(src);
+  audio.volume = 0.75;
+  void audio.play().catch(() => {
+    // A blocked or missing clip must not interrupt turn resolution.
+  });
+}
+
 export default function BattlePage() {
+  const shardCanvas = useRef<HTMLCanvasElement>(null);
+  const cancelStrike = useRef<ReturnType<typeof queueStrike>>(undefined);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [player1Deck, setPlayer1Deck] = useState<Deck[]>([]);
@@ -47,7 +65,9 @@ export default function BattlePage() {
   const [swapSelectorOpen, setSwapSelectorOpen] = useState(false);
   const [pendingSwap, setPendingSwap] = useState<{ benchIndex: number; swapPlayer: string } | null>(null);
   const [selectedActiveIndexForSwap, setSelectedActiveIndexForSwap] = useState<number | null>(null);
-  const { socket, myRoomId, playerMap } = useSocketContext();
+  const solo = usePathname() === "/solo/battle";
+  const { socket, myRoomId: roomId, playerMap } = useSocketContext();
+  const myRoomId = solo ? null : roomId;
 
   const [matchUnavailable, setMatchUnavailable] = useState(false);
   const [hasConfirmedThisRound, setHasConfirmedThisRound] = useState(false);
@@ -98,8 +118,11 @@ export default function BattlePage() {
 
   useEffect(() => {
     let cancelled = false;
-    const storedTeams = localStorage.getItem("battleTeams");
-    if (!storedTeams) return;
+    const storedTeams = solo ? sessionStorage.getItem("soloTeams") : localStorage.getItem("battleTeams");
+    if (!storedTeams) {
+      if (solo) router.replace("/solo");
+      return;
+    }
 
     const teams = JSON.parse(storedTeams);
 
@@ -111,7 +134,10 @@ export default function BattlePage() {
 
     // First, fetch character details
     fetch(`/api/characterByName?names=${encodeURIComponent(allCharNames.join(","))}`)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Roster unavailable");
+        return res.json();
+      })
       .then((characterData) => {
         if (cancelled) return;
         const mapDeck = (team: any) =>
@@ -147,9 +173,9 @@ export default function BattlePage() {
         }
 
         setTeamsLoaded(true);
-      });
+      }).catch(() => { if (!cancelled) setMatchUnavailable(true); });
     return () => { cancelled = true; };
-  }, [myRoomId]);
+  }, [myRoomId, solo, router]);
 
 
   const player1Active = player1Deck.slice(0, 2);
@@ -160,8 +186,8 @@ export default function BattlePage() {
   const assignedRole = playerMap[socket?.id ?? ""];
   const [lastRole, setLastRole] = useState<GameState["turn"]>();
   useEffect(() => { if (assignedRole) setLastRole(assignedRole); }, [assignedRole]);
-  const mapPlayer = assignedRole ?? lastRole;
-  const onlineReady = !myRoomId || (!matchUnavailable && battleConnected && teamsLoaded && !!mapPlayer);
+  const mapPlayer = solo ? "Player 1" : assignedRole ?? lastRole;
+  const onlineReady = !myRoomId ? teamsLoaded : (!matchUnavailable && battleConnected && teamsLoaded && !!mapPlayer);
   let bottomCards = player1Active;
   let topCards = player2Active;
   let bottomPlayer: "Player 1" | "Player 2" = "Player 1";
@@ -338,37 +364,7 @@ export default function BattlePage() {
       return;
     }
 
-    const swapAction: SelectedMove = {
-      deckid: leavingCard.deckid,
-      player: targetPlayer,
-      moveMaker: leavingCard.character,
-      targets: [],
-      move: {
-        id: "swap",
-        name: `Switch → ${enteringCard.character.name}`,
-        element: "normal",
-        category: "STATUS",
-        moveType: "special",
-        power: 0,
-        accuracy: 0,
-        priority: 6,
-        target: "SELF",
-        contact: false,
-        effects: [],
-        healAmount: 0,
-        duration: 0,
-        relatedCharacters: [],
-        createdAt: "",
-        updatedAt: "",
-      },
-      actionType: "swap",
-      swapTarget: {
-        activeIndex: aIdx,
-        benchIndex: bIdx,
-        benchDeckid: enteringCard.deckid,
-        benchCharacterName: enteringCard.character.name,
-      },
-    };
+    const swapAction = switchAction(deck, aIdx, bIdx);
 
     setSelectedMoves((prev) => [
       ...prev.filter((m) => !(m.player === targetPlayer && m.deckid === leavingCard.deckid)),
@@ -408,7 +404,10 @@ export default function BattlePage() {
 
   const offlineState = useRef<GameState | null>(null);
   const offlineTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(offlineTimer.current), []);
+  useEffect(() => () => {
+    clearTimeout(offlineTimer.current);
+    cancelStrike.current?.();
+  }, []);
 
   const finishOffline = (state: GameState) => {
     offlineState.current = state;
@@ -419,7 +418,10 @@ export default function BattlePage() {
     setProcessingMoves(false);
     setGlowingCards({ moveMaker: null, targets: [] });
     if (state.phase === "GAME_OVER") {
-      router.push(state.winner ? "/winner-page?winner=" + encodeURIComponent(state.winner) : "/winner-page");
+      const result = new URLSearchParams();
+      if (solo) result.set("mode", "solo");
+      if (state.winner) result.set("winner", state.winner);
+      router.replace("/winner-page?" + result.toString());
     }
   };
 
@@ -430,13 +432,13 @@ export default function BattlePage() {
       socket.emit("replaceFainted", { roomId: myRoomId, round, ids });
     } else if (offlineState.current) {
       const state = offlineState.current;
-      const reserves = state.player2Deck.slice(2).filter(card => card.currentStats.hp > 0);
-      const enemyIds = reserves.slice(0, replacementSlots(state.player2Deck).length).map(card => card.deckid);
+      const enemyIds = botReplacements(state.player2Deck);
       playOffline(replaceFainted(state, ids, enemyIds));
     }
   };
 
   const playOffline = ({ newState, log }: ReturnType<typeof processTurn>) => {
+    setDeckOpen(false);
     setProcessingMoves(true);
     let index = 0;
     const next = () => {
@@ -450,7 +452,9 @@ export default function BattlePage() {
       }
       setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
       applyFrame(entry);
+      playBattleSfx(entry, solo);
       toast(entry.message, { id: "battle-event", duration: entry.delay ?? 1100 });
+      cancelStrike.current = queueStrike(shardCanvas.current, log[index], entry.delay ?? 1100) ?? cancelStrike.current;
       offlineTimer.current = setTimeout(next, entry.delay ?? 1100);
     };
     next();
@@ -468,7 +472,8 @@ export default function BattlePage() {
       });
     } else {
       if (!offlineState.current) return;
-      playOffline(processTurn(offlineState.current, selectedMoves));
+      const actions = solo ? [...selectedMoves, ...botActions(offlineState.current)] : selectedMoves;
+      playOffline(processTurn(offlineState.current, actions));
       setSelectedMoves([]);
     }
   };
@@ -514,19 +519,6 @@ export default function BattlePage() {
     };
     
   
-    const playBattleSfx = (entry: BattleLogEntry) => {
-      try {
-        // Native moveSound disabled for now so GBA battle SFX play cleanly without collision
-        if (entry.sound) {
-          const sfxAudio = new Audio(`/sounds/battle/${entry.sound}.wav`);
-          sfxAudio.volume = 0.75;
-          sfxAudio.play().catch(() => {});
-        }
-      } catch {
-        // Ignore audio errors if blocked by browser autoplay policy
-      }
-    };
-
     const receive = (packet: {
       roomId: string;
       state: GameState;
@@ -540,6 +532,8 @@ export default function BattlePage() {
       setHasConfirmedThisRound(packet.confirmed[mapPlayer]);
       if (playback && playingSince === playback.startsAt) return;
       clearTimeout(timer);
+      cancelStrike.current?.();
+      cancelStrike.current = undefined;
       if (state.round !== receivedRound) {
         setSelectedMoves([]);
         setTargetModal(null);
@@ -582,7 +576,8 @@ export default function BattlePage() {
           applyFrame(entry);
           if (due > time) {
             setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
-            playBattleSfx(entry);
+            playBattleSfx(entry, false);
+            cancelStrike.current = queueStrike(shardCanvas.current, playback.log[index], due - time) ?? cancelStrike.current;
             toast(entry.message, { id: "battle-event", duration: due - time, style: { background: "#111827", color: "#fff" } });
           }
         }
@@ -602,6 +597,7 @@ export default function BattlePage() {
     document.addEventListener("visibilitychange", visible);
     return () => {
       clearTimeout(timer);
+      cancelStrike.current?.();
       toast.dismiss("battle-event");
       socket.off("battleUnavailable", unavailable);
       socket.off("playerLeft", playerLeft);
@@ -647,11 +643,11 @@ export default function BattlePage() {
       </header>
 
       {/* Main Arena */}
-      {matchUnavailable && <div role="alert" className="text-center p-3">The match connection has ended. <a className="underline" href="/">Return to arena</a></div>}
+      {matchUnavailable && <div role="alert" className="text-center p-3">{solo ? "Could not load the solo battle." : "The match connection has ended."} <a className="underline" href="/">Return to arena</a></div>}
       <main className="battle-board mx-auto">
           <div className="arena-panel w-full p-6 rounded-2xl border border-white/5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <div className="truncate text-white font-bold text-lg">{playerData?.[bottomPlayer] || "You"} <span className="text-red-300">vs</span> {playerData?.[topPlayer] || "Opponent"}</div>
+              <div className="truncate text-white font-bold text-lg">{playerData?.[bottomPlayer] || "You"} <span className="text-red-300">vs</span> {solo ? "Arena Bot" : playerData?.[topPlayer] || "Opponent"}</div>
               <div className="flex items-center gap-3">
                 <div className="text-xs text-white/60">Active Fighters</div>
                 <div className="text-sm text-white/80 px-3 py-1 rounded bg-black/30">{battlefieldCards.filter(c => c.currentStats.hp > 0).length}</div>
@@ -660,13 +656,16 @@ export default function BattlePage() {
 
             <div className="duel-field">
               <div className="battle-formation">
+                <canvas ref={shardCanvas} className="battle-shards" aria-hidden="true" />
                 {/* Opponent active (Player2) */}
                 <div className="battle-rank">
                   {topCards.length === 0 ? (
                     <div className="text-white/60">No fighters</div>
                   ) : topCards.map((card, idx) => (
                     <div key={getUniqueKey(topPlayer, card.deckid)} className={`transform transition duration-300 ${glowingCards.moveMaker === card.deckid ? "scale-105" : ""}`}>
-                      <div className="battle-slot">
+                      <div className="battle-slot" data-fighter={card.deckid}
+                        data-light={card.character.theme?.primaryColor} data-dark={card.character.theme?.secondaryColor}
+                        data-edge={card.character.theme?.borderColor} data-glow={card.character.theme?.glowColor}>
                         <OpponentCard
                           character={card.character}
                           currentHP={card.currentStats.hp}
@@ -688,7 +687,9 @@ export default function BattlePage() {
                     <div className="text-white/60">No fighters</div>
                   ) : bottomCards.map((card, idx) => (
                     <div key={getUniqueKey(bottomPlayer, card.deckid)} className={`transform transition duration-300 ${glowingCards.moveMaker === card.deckid ? "scale-105" : ""}`}>
-                      <div className="battle-slot">
+                      <div className="battle-slot" data-fighter={card.deckid}
+                        data-light={card.character.theme?.primaryColor} data-dark={card.character.theme?.secondaryColor}
+                        data-edge={card.character.theme?.borderColor} data-glow={card.character.theme?.glowColor}>
                         <BattleCard
                           character={card.character}
                           currentHP={card.currentStats.hp}
@@ -696,6 +697,7 @@ export default function BattlePage() {
                           currentStats={card.currentStats}
                           statStages={(card as any).statStages}
                           moveCooldowns={(card as any).moveCooldowns}
+                          lockedMoveIds={card.lockedMoveIds}
                           selectedMoves={card.character.selectedMoves}
                           onMoveSelect={(move) => handleMoveSelect(card.deckid, bottomPlayer, card.character, card.currentStats.hp, move)}
                           selectedMove={selectedMoves.find((m) => m.player === bottomPlayer && m.deckid === card.deckid && m.actionType !== "swap")?.move}

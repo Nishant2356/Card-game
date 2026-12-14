@@ -13,6 +13,7 @@ interface BattleCardProps {
   currentStats: { hp: number; attack: number; defense: number; speed: number };
   statStages?: Partial<StatStages>;
   moveCooldowns?: { [moveName: string]: number };
+  lockedMoveIds?: Move["id"][];
   selectedMoves?: Move[];
   onMoveSelect?: (move: Move | null) => void;
   selectedMove?: Move | null;
@@ -30,6 +31,7 @@ export default function BattleCard({
   currentStats,
   statStages,
   moveCooldowns,
+  lockedMoveIds,
   selectedMoves: initialSelectedMoves,
   onMoveSelect,
   selectedMove,
@@ -58,7 +60,7 @@ export default function BattleCard({
     hpPercent > 50 ? "bg-emerald-400" : hpPercent > 30 ? "bg-amber-400" : "bg-rose-500";
 
   const glowStyle = isGlowing
-    ? { boxShadow: "0 0 22px 6px rgba(52, 211, 153, 0.8)" }
+    ? { boxShadow: `0 0 12px 2px ${theme.primaryColor}, 0 0 32px 7px ${theme.glowColor}` }
     : isTargetGlowing
       ? { boxShadow: "0 0 22px 6px rgba(244, 63, 94, 0.85)" }
       : { boxShadow: `0 0 18px ${theme.glowColor}` };
@@ -180,8 +182,9 @@ export default function BattleCard({
                 {selectedMoves.map((move, idx) => {
                   const isSelected = selectedMove?.name === move.name;
                   const cooldownLeft = moveCooldowns?.[move.name] ?? 0;
-                  const isOnCooldown = cooldownLeft > 0;
-                  const isDisabled = isOnCooldown || (!!selectedMove && !isSelected);
+                  const locked = lockedMoveIds?.includes(move.id);
+                  const unavailable = locked || cooldownLeft > 0;
+                  const isDisabled = unavailable || (!!selectedMove && !isSelected);
 
                   return (
                     <li
@@ -194,20 +197,20 @@ export default function BattleCard({
                       className={`flex items-center justify-between text-[10px] font-semibold px-2 py-1 rounded-lg border backdrop-blur-md transition ${
                         isSelected
                           ? "bg-gradient-to-r from-amber-400 to-orange-500 text-black border-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.7)]"
-                          : isOnCooldown
+                          : unavailable
                             ? "bg-slate-900/80 text-white/40 border-white/10 cursor-not-allowed"
                             : "bg-black/55 hover:bg-white/20 text-white border-white/20 cursor-pointer"
                       }`}
                       style={{
-                        opacity: disabled ? 0.45 : isDisabled && !isOnCooldown ? 0.5 : 1,
-                        cursor: disabled || isOnCooldown ? "not-allowed" : "pointer",
+                        opacity: disabled ? 0.45 : isDisabled && !unavailable ? 0.5 : 1,
+                        cursor: disabled || unavailable ? "not-allowed" : "pointer",
                       }}
                     >
                       <span className="truncate">{move.name}</span>
                       <span className="flex items-center shrink-0 ml-1">
-                        {isOnCooldown && (
+                        {unavailable && (
                           <span className="text-[9px] px-1 rounded bg-amber-500/25 text-amber-300 mr-1">
-                            ⏳{cooldownLeft}t
+                            {locked ? "Locked" : `⏳${cooldownLeft}t`}
                           </span>
                         )}
                         <Tooltip>
@@ -218,7 +221,7 @@ export default function BattleCard({
                             />
                           </TooltipTrigger>
                           <TooltipContent className="max-w-xs">
-                            {isOnCooldown
+                            {locked ? "Already used successfully this battle." : cooldownLeft > 0
                               ? `On cooldown (${cooldownLeft} turn${cooldownLeft > 1 ? "s" : ""} remaining)`
                               : move.description}
                           </TooltipContent>
