@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { getLocalCharacters } from "@/lib/localDb";
+import { getRosterCharacters } from "@/lib/localDb";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const characters = getLocalCharacters();
-  return NextResponse.json(characters);
+  return NextResponse.json(getRosterCharacters(), { headers: { "Cache-Control": "no-store" } });
 }

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Menu, Swords } from "lucide-react";
+import { Menu, Shield, Swords } from "lucide-react";
 import { TargetDetails, SelectedMove, Deck, GameState, BattleLogEntry } from "../types";
 import { useState, useEffect, useRef } from "react";
 import BattleCard from "@/components/BattleCard/page";
@@ -19,6 +19,15 @@ import { useSocketContext } from "@/context/SocketContext";
 
 import ReplacementModal from "@/components/modals/ReplacementModal";
 import { processTurn, replaceFainted, replacementSlots, targetsFaintedFighter, triggerBattleStartSwitchIns } from "@/lib/battleEngine/engine";
+
+function SubstituteBadge({ card }: { card: Deck }) {
+  if (!card.substituteHP || card.currentStats.hp <= 0) return null;
+  return (
+    <span className="absolute top-6 left-2 z-10 pointer-events-none flex items-center gap-1 rounded-md border border-teal-300 bg-teal-950/95 px-1.5 py-1 text-[10px] font-bold text-teal-100">
+      <Shield size={12} /> Substitute · {card.substituteHP} HP
+    </span>
+  );
+}
 
 function playBattleSfx(entry: BattleLogEntry, includeMoveClips: boolean) {
   const src = entry.sound
@@ -161,15 +170,15 @@ export default function BattlePage() {
         };
         initialDecks.current = decks;
         if (!myRoomId) {
-          const { newState } = triggerBattleStartSwitchIns({
+          const opening = triggerBattleStartSwitchIns({
             ...decks, round: 1, turn: "Player 1", selectedMoves: [], teamsLoaded: true,
             processingMoves: false, glowingCards: { moveMaker: null, targets: [] },
             faintedPlayer1: {}, faintedPlayer2: {},
             activePlayer1Count: decks.player1Deck.length, activePlayer2Count: decks.player2Deck.length,
           });
-          offlineState.current = newState;
-          setPlayer1Deck(newState.player1Deck);
-          setPlayer2Deck(newState.player2Deck);
+          setPlayer1Deck(opening.newState.player1Deck);
+          setPlayer2Deck(opening.newState.player2Deck);
+          playOffline(opening);
         }
 
         setTeamsLoaded(true);
@@ -386,16 +395,19 @@ export default function BattlePage() {
       setPlayer1Deck(entry.deckUpdates.player1Deck);
       setPlayer2Deck(entry.deckUpdates.player2Deck);
     }
-    const { hpUpdates } = entry;
-    if (!hpUpdates || hpUpdates.length === 0) return;
+    const { hpUpdates, substituteUpdate } = entry;
+    if (!hpUpdates?.length && !substituteUpdate) return;
     const patchDeck = (deck: Deck[]) =>
       deck.map((card) => {
-        const update = hpUpdates.find((u) => u.deckid === card.deckid);
-        if (!update) return card;
+        const update = hpUpdates?.find((u) => u.deckid === card.deckid);
+        const shield = substituteUpdate?.deckid === card.deckid ? substituteUpdate.hp : undefined;
+        if (!update && shield === undefined) return card;
+        const hp = update?.currentHP ?? card.currentStats.hp;
         return {
           ...card,
-          currentHP: update.currentHP,
-          currentStats: { ...card.currentStats, hp: update.currentHP },
+          substituteHP: hp > 0 ? shield ?? card.substituteHP : 0,
+          currentHP: hp,
+          currentStats: { ...card.currentStats, hp },
         };
       });
     setPlayer1Deck((prev) => patchDeck(prev));
@@ -666,6 +678,7 @@ export default function BattlePage() {
                       <div className="battle-slot" data-fighter={card.deckid}
                         data-light={card.character.theme?.primaryColor} data-dark={card.character.theme?.secondaryColor}
                         data-edge={card.character.theme?.borderColor} data-glow={card.character.theme?.glowColor}>
+                        <SubstituteBadge card={card} />
                         <OpponentCard
                           character={card.character}
                           currentHP={card.currentStats.hp}
@@ -690,8 +703,10 @@ export default function BattlePage() {
                       <div className="battle-slot" data-fighter={card.deckid}
                         data-light={card.character.theme?.primaryColor} data-dark={card.character.theme?.secondaryColor}
                         data-edge={card.character.theme?.borderColor} data-glow={card.character.theme?.glowColor}>
+                        <SubstituteBadge card={card} />
                         <BattleCard
-                          character={card.character}
+                          substituteHP={card.substituteHP}
+                          character={card.copiedAbility ? { ...card.character, abilities: [card.copiedAbility] } : card.character}
                           currentHP={card.currentStats.hp}
                           maxHP={card.maxHP}
                           currentStats={card.currentStats}

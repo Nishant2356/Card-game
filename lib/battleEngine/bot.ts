@@ -1,5 +1,5 @@
 import type { Character, Deck, GameState, Move, SelectedMove, TargetDetails } from "../../app/types";
-import { replacementSlots, targetsFaintedFighter } from "./engine";
+import { replacementSlots, substituteFailure, targetsFaintedFighter } from "./engine";
 
 function sample<T>(items: T[], count: number): T[] {
   const pool = [...items];
@@ -60,6 +60,7 @@ export function botActions({ player1Deck, player2Deck: team }: GameState): Selec
     const moves: Move[] = actor.character.selectedMoves.length
       ? actor.character.selectedMoves : actor.character.movePool.slice(0, 4);
     const legal = moves.filter(move => !actor.lockedMoveIds?.includes(move.id) && !cooldowns?.[move.name] &&
+      !substituteFailure(move, actor.currentStats.hp, actor.maxHP, actor.substituteHP) &&
       (!targetsFaintedFighter(move) || fallen.length > 0));
     // One voluntary switch at most per round. A switch uses this fighter's action.
     if (reserves.length && !actions.some(a => a.actionType === "swap") &&

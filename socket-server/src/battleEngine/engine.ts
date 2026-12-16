@@ -26,7 +26,7 @@ import {
 } from "../types";
 import { abilityBattleEffects, applyAbilityResult, hasCardAbility } from "./abilities";
 import { executeException, isException } from "./moveEngine";
-export { targetsFaintedFighter } from "./moveEngine";
+export { targetsFaintedFighter, substituteFailure } from "./moveEngine";
 import { calculateDamage, rollCritical } from "./damage";
 import { processAllSecondaryEffects } from "./secondaryEffects";
 import { createDefaultStatStages, hitChance, recalcCurrentStats } from "./statStages";
@@ -58,6 +58,9 @@ export function ensureBattleCard(card: Deck | BattleCard): BattleCard {
 
   const battleCard: BattleCard = {
     deckid: card.deckid,
+    copiedAbility: card.copiedAbility,
+    gearChangeCount: card.gearChangeCount ?? 0,
+    substituteHP: currentHP > 0 ? card.substituteHP ?? 0 : 0,
     player: card.player,
     character: {
       ...card.character,
@@ -298,7 +301,12 @@ export function triggerBattleStartSwitchIns(
 ): { newState: GameState; log: BattleLogEntry[] } {
   const p1Deck: BattleCard[] = currentState.player1Deck.map(ensureBattleCard);
   const p2Deck: BattleCard[] = currentState.player2Deck.map(ensureBattleCard);
-  for (const card of [...p1Deck, ...p2Deck]) card.lockedMoveIds = [];
+  for (const card of [...p1Deck, ...p2Deck]) {
+    card.lockedMoveIds = [];
+    card.gearChangeCount = 0;
+    card.substituteHP = 0;
+    card.copiedAbility = undefined;
+  }
   const allActive = [...p1Deck.slice(0, 2), ...p2Deck.slice(0, 2)].sort(
     (a, b) => (b.currentStats.speed ?? 0) - (a.currentStats.speed ?? 0)
   );
@@ -371,6 +379,7 @@ export function replaceFainted(state: GameState, first: string[], second: string
     const cards = deck.map(ensureBattleCard);
     replacementSlots(deck).forEach((slot, index) => {
       const reserve = cards.findIndex(card => card.deckid === ids[index]);
+      cards[slot].copiedAbility = undefined;
       [cards[slot], cards[reserve]] = [cards[reserve], cards[slot]];
       incoming.push(cards[slot]);
     });
@@ -431,6 +440,8 @@ export function processTurn(
       const leavingCard = active[aIdx];
       if (!enteringCard || enteringCard.currentHP <= 0) continue;
 
+      leavingCard.copiedAbility = undefined;
+      leavingCard.substituteHP = 0;
       leavingCard.statStages = createDefaultStatStages();
       leavingCard.currentStats = recalcCurrentStats(leavingCard);
       active[aIdx] = enteringCard;
@@ -491,31 +502,29 @@ export function processTurn(
       continue;
     }
 
-    const queueCooldown = () => {
+    const announcement: BattleLogEntry = {
+      type: "move",
+      message: `${attacker.character.name} used ${move.name}!`,
+      actorDeckid: attacker.deckid,
+      delay: 1100,
+    };
+    log.push(announcement);
+    // Playback starts after resolution, so only successful moves get a clip.
+    const onConnected = () => {
+      if (move.moveSound) announcement.moveSound = move.moveSound;
       if (move.cooldown && move.cooldown > 0) {
         usedMovesForCooldown.push({ card: attacker, moveName: move.name, cooldown: move.cooldown });
       }
     };
     if (isException(move)) {
-      log.push({ type: "move", actorDeckid: attacker.deckid, moveSound: move.moveSound,
-        message: attacker.character.name + " used " + move.name + "!", delay: 1100 });
       const result = executeException(attacker, { "Player 1": p1Deck, "Player 2": p2Deck }, { ...selection, move });
       log.push(result);
-      if (result.type !== "miss") queueCooldown();
+      if (result.type !== "miss") onConnected();
       continue;
     }
-    const resolvedTargetIds = selection.targets
+    announcement.targetDeckids = selection.targets
       .map((t) => resolveTargetCard(t, p1Deck, p2Deck)?.deckid)
       .filter((id): id is string => Boolean(id));
-
-    log.push({
-      type: "move",
-      message: `${attacker.character.name} used ${move.name}!`,
-      actorDeckid: attacker.deckid,
-      targetDeckids: resolvedTargetIds,
-      moveSound: move.moveSound,
-      delay: 1100,
-    });
 
     const moveEffects = normalizeMoveEffects(move);
     const roles = Array.isArray(move.roles) ? move.roles : [];
@@ -584,13 +593,16 @@ export function processTurn(
       // Apply damage if damaging move
       let damageDealt = 0;
       const isDamaging = (move.power ?? 0) > 0 && move.category !== "STATUS";
+      const decoy = defender !== attacker ? defender.substituteHP ?? 0 : 0;
+      if (decoy && !isDamaging) {
+        log.push({ type: "miss", sound: "miss", targetDeckids: [defender.deckid],
+          message: defender.character.name + "'s substitute blocked " + move.name + "!" });
+        continue;
+      }
 
       if (isDamaging) {
         const isCrit = rollCritical(attacker);
-        damageDealt = Math.min(defender.currentHP, calculateDamage(attacker, defender, move, isCrit, spread));
-
-        defender.currentHP = Math.max(0, defender.currentHP - damageDealt);
-        defender.currentStats.hp = defender.currentHP;
+        damageDealt = Math.min(decoy || defender.currentHP, calculateDamage(attacker, defender, move, isCrit, spread));
 
         if (isCrit) {
           log.push({
@@ -612,6 +624,23 @@ export function processTurn(
           });
         }
 
+        if (decoy) {
+          anyTargetHit = true;
+          defender.substituteHP = decoy - damageDealt;
+          log.push({
+            type: "effect", actorDeckid: attacker.deckid, targetDeckids: [defender.deckid],
+            sound: isCrit ? "crit" : "hit", delay: 1200,
+            message: defender.character.name + "'s substitute took " + damageDealt + " damage" +
+              (defender.substituteHP ? "!" : " and broke!"),
+            substituteUpdate: { deckid: defender.deckid, hp: defender.substituteHP },
+          });
+          // Even the breaking hit only reaches the decoy. Drain and recoil use actual HP removed.
+          const feedback = perTargetEffects.filter(e => e.type === "HEAL" || e.type === "RECOIL");
+          log.push(...processAllSecondaryEffects(feedback, attacker, defender, damageDealt, partyMember));
+          continue;
+        }
+        defender.currentHP -= damageDealt;
+        defender.currentStats.hp = defender.currentHP;
         log.push({
           type: "effect",
           message: `${defender.character.name} took ${damageDealt} damage!`,
@@ -750,7 +779,7 @@ export function processTurn(
       }
     }
 
-    if (anyTargetHit) queueCooldown();
+    if (anyTargetHit) onConnected();
 
     // Per-move SELF / PARTY_MEMBER effects & selfheal / healpartymember (run ONCE per move)
     if (anyTargetHit && attacker.currentHP > 0) {
@@ -827,9 +856,10 @@ export function processTurn(
     card.hasFlinched = false;
     if (card.currentHP <= 0) continue;
 
-    // End-of-turn abilities (Speed Boost, Shed Skin, Rain Dish, Six Eyes, Ackerman Instincts)
+    // Use the round being resolved, before advancing to the next turn.
     const eotRes = abilityBattleEffects({
       hook: "ON_TURN_END",
+      round: currentState.round,
       card,
       allActiveCards: activeCards,
     });
@@ -939,6 +969,7 @@ export function processTurn(
   }
 
   // ── 3. RECOMPUTE FAINT COUNTS & WINNER ─────────────────────────────────
+  for (const card of allCards) if (card.currentHP <= 0) card.substituteHP = 0;
   const p1Faint = buildFaintMap(p1Deck);
   const p2Faint = buildFaintMap(p2Deck);
 

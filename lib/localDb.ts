@@ -58,16 +58,23 @@ export function writeBackupDb(data: BackupDb) {
   }
 }
 
-export function getLocalCharacters() {
+export function getRosterCharacters() {
   const db = readBackupDb();
   const moves = new Map(db.moves.map(move => [move.id, moveDetails(move)]));
   return db.characters.map(character => ({
     ...character,
-    stats: battleStats(character.stats),
     movePool: character.movePool.map(({ id }: Reference) => {
       const move = moves.get(id);
       return { ...move, type: move.moveType };
     }),
+  }));
+}
+
+// Only battle setup uses level-scaled stats. The roster shows the saved base values.
+export function getLocalCharacters() {
+  return getRosterCharacters().map(character => ({
+    ...character,
+    stats: battleStats(character.stats),
   }));
 }
 

@@ -17,7 +17,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
 
   useEffect(() => {
     if (open) {
-      fetch("/api/characters")
+      fetch("/api/characters", { cache: "no-store" })
         .then((res) => res.json())
         .then((data) => setCharacters(data))
         .catch((err) => console.error("Error fetching characters:", err));

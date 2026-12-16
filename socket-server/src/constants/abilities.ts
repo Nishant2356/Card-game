@@ -6,6 +6,12 @@
 import { AbilityDefinition } from "../types";
 
 export const ABILITIES = {
+  shadow_swap: {
+    id: "shadow_swap",
+    name: "Shadow Swap",
+    description: "On entry, copy one ability from a random active opponent until you switch out. The opponent keeps their ability.",
+    hooks: ["ON_SWITCH_IN"],
+  },
   // ── Switch-in abilities ─────────────────────────────────────────────────
   intimidate: {
     id: "intimidate",
@@ -111,6 +117,18 @@ export const ABILITIES = {
     id: "rain_dish",
     name: "Rain Dish",
     description: "Restores 1/16 max HP at the end of each turn.",
+    hooks: ["ON_TURN_END"],
+  },
+  gear_change: {
+    id: "gear_change",
+    name: "Gear Change",
+    description: "While active, raise one random stat by 1 stage at the end of every third round. Includes Accuracy and Evasion. Up to 5 boosts per battle.",
+    hooks: ["ON_TURN_END"],
+  },
+  chakra_restore: {
+    id: "chakra_restore",
+    name: "Chakra Restore",
+    description: "While active, reset all your stat boosts and penalties except evasion at the end of every fifth round.",
     hooks: ["ON_TURN_END"],
   },
   regeneration: {

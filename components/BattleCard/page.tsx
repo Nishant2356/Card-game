@@ -2,11 +2,13 @@
 
 import { Move, Character, type StatStages } from "@/app/types";
 import { useState } from "react";
+import { substituteFailure } from "@/lib/battleEngine/engine";
 import { AiOutlineInfoCircle } from "react-icons/ai";
 import { RotateCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface BattleCardProps {
+  substituteHP?: number;
   character: Character;
   currentHP: number;
   maxHP: number;
@@ -31,6 +33,7 @@ export default function BattleCard({
   currentStats,
   statStages,
   moveCooldowns,
+  substituteHP,
   lockedMoveIds,
   selectedMoves: initialSelectedMoves,
   onMoveSelect,
@@ -183,7 +186,8 @@ export default function BattleCard({
                   const isSelected = selectedMove?.name === move.name;
                   const cooldownLeft = moveCooldowns?.[move.name] ?? 0;
                   const locked = lockedMoveIds?.includes(move.id);
-                  const unavailable = locked || cooldownLeft > 0;
+                  const reason = substituteFailure(move, currentHP, maxHP, substituteHP);
+                  const unavailable = locked || cooldownLeft > 0 || !!reason;
                   const isDisabled = unavailable || (!!selectedMove && !isSelected);
 
                   return (
@@ -210,7 +214,7 @@ export default function BattleCard({
                       <span className="flex items-center shrink-0 ml-1">
                         {unavailable && (
                           <span className="text-[9px] px-1 rounded bg-amber-500/25 text-amber-300 mr-1">
-                            {locked ? "Locked" : `⏳${cooldownLeft}t`}
+                            {locked ? "Locked" : cooldownLeft > 0 ? `⏳${cooldownLeft}t` : substituteHP ? "Active" : "Low HP"}
                           </span>
                         )}
                         <Tooltip>
@@ -223,7 +227,7 @@ export default function BattleCard({
                           <TooltipContent className="max-w-xs">
                             {locked ? "Already used successfully this battle." : cooldownLeft > 0
                               ? `On cooldown (${cooldownLeft} turn${cooldownLeft > 1 ? "s" : ""} remaining)`
-                              : move.description}
+                              : reason ?? move.description}
                           </TooltipContent>
                         </Tooltip>
                       </span>

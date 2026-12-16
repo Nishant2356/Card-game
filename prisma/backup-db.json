@@ -8,12 +8,12 @@
       "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7DZ4klX5paGQgHsDvjMSKgSg5N7LfRb-wmFOsBJEMh-RdOTJWmBLZW3U&s=10",
       "description": "starting out as a weak E-Rank South Korean Hunter before becoming the second Shadow Monarch and humanity's strongest fighter",
       "stats": {
-        "hp": 106,
-        "attack": 154,
-        "defense": 100,
-        "spAttack": 105,
+        "hp": 100,
+        "attack": 140,
+        "defense": 90,
+        "spAttack": 100,
         "spDefense": 90,
-        "speed": 130
+        "speed": 140
       },
       "movePool": [
         {
@@ -39,9 +39,9 @@
       ],
       "abilities": [
         {
-          "id": "intimidate",
-          "name": "Intimidate",
-          "description": ""
+          "id": "shadow_swap",
+          "name": "Shadow Swap",
+          "description": "On entry, copy one ability from a random active opponent until you switch out. The opponent keeps their ability."
         }
       ],
       "theme": {
@@ -60,11 +60,11 @@
       "description": "King of Curses strongest sorcerer in history",
       "stats": {
         "hp": 105,
-        "attack": 150,
+        "attack": 140,
         "defense": 90,
-        "spAttack": 150,
+        "spAttack": 130,
         "spDefense": 90,
-        "speed": 95
+        "speed": 110
       },
       "movePool": [
         {
@@ -108,8 +108,8 @@
       "stats": {
         "hp": 100,
         "attack": 150,
-        "defense": 140,
-        "spAttack": 100,
+        "defense": 130,
+        "spAttack": 80,
         "spDefense": 90,
         "speed": 90
       },
@@ -159,12 +159,12 @@
       "image": "https://4kwallpapers.com/images/walls/thumbs_3t/9292.jpg",
       "description": "The strongest sorcerer alive, wielding the Limitless and Six Eyes.",
       "stats": {
-        "hp": 100,
+        "hp": 90,
         "attack": 100,
         "defense": 90,
         "spAttack": 150,
         "spDefense": 140,
-        "speed": 90
+        "speed": 100
       },
       "movePool": [
         {
@@ -213,12 +213,12 @@
       "image": "https://images6.alphacoders.com/136/thumb-1920-1366570.png",
       "description": "The first demon and the progenitor of all others, Muzan Kibutsuji possesses unmatched strength, regenerative abilities, and terrifying blood demon arts.",
       "stats": {
-        "hp": 106,
+        "hp": 110,
         "attack": 90,
-        "defense": 130,
+        "defense": 150,
         "spAttack": 90,
-        "spDefense": 154,
-        "speed": 110
+        "spDefense": 130,
+        "speed": 80
       },
       "movePool": [
         {
@@ -250,6 +250,104 @@
         "borderColor": "crimson",
         "primaryColor": "#dc143c",
         "secondaryColor": "#660000"
+      },
+      "createdAt": "2025-08-05T18:12:25.866Z",
+      "updatedAt": "2025-08-05T18:12:25.866Z"
+    },
+    {
+      "id": 6,
+      "name": "Naruto",
+      "title": "Nine Tailed Fox",
+      "universe": "Naruto",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS9VUUKWransEzml5d4ok0wgSSgIJoJwoREy-Aag1mLhre42ZoTyRPQ9-TU&s=10",
+      "description": "a young ninja of Konohagakure (the Hidden Leaf Village) who has the Nine-Tailed Fox sealed inside him and dreams of earning recognition as Hokage.",
+      "stats": {
+        "hp": 95,
+        "attack": 80,
+        "defense": 90,
+        "spAttack": 140,
+        "spDefense": 130,
+        "speed": 120
+      },
+      "movePool": [
+        {
+          "id": 26,
+          "name": "Shadow Clone Jutsu"
+        },
+        {
+          "id": 27,
+          "name": "Rasengan"
+        },
+        {
+          "id": 28,
+          "name": "Sage Mode"
+        },
+        {
+          "id": 29,
+          "name": "Substitute"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "chakra_restore",
+          "name": "Chakra Restore",
+          "description": "While active, reset all your stat boosts and penalties except evasion at the end of every fifth round."
+        }
+      ],
+      "theme": {
+        "glowColor": "rgba(255, 130, 26, 0.75)",
+        "borderColor": "#ff962e",
+        "primaryColor": "#ffac38",
+        "secondaryColor": "#152b54"
+      },
+      "createdAt": "2025-08-05T18:12:25.866Z",
+      "updatedAt": "2025-08-05T18:12:25.866Z"
+    },
+    {
+      "id": 7,
+      "name": "Monkey D. Luffy",
+      "title": "Pirate Captian",
+      "universe": "One Piece",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSbcLCMoSohqniwSWy32c9BIfsQmx2oih5J5NLm61kZGvc_bWezTTZrvRnG&s=10",
+      "description": "founder and captain of the Straw Hat Pirates and the main protagonist of Eiichiro Oda's One Piece, chasing the Pirate King title and a further untold dream.",
+      "stats": {
+        "hp": 100,
+        "attack": 150,
+        "defense": 100,
+        "spAttack": 90,
+        "spDefense": 90,
+        "speed": 130
+      },
+      "movePool": [
+        {
+          "id": 30,
+          "name": "Gum-Gum Pistol"
+        },
+        {
+          "id": 31,
+          "name": "Bazooka"
+        },
+        {
+          "id": 32,
+          "name": "Bajrang Gun"
+        },
+        {
+          "id": 33,
+          "name": "Giant Power"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "gear_change",
+          "name": "Gear Change",
+          "description": "While active, raise one random stat by 1 stage at the end of every third round. Includes Accuracy and Evasion. Up to 5 boosts per battle."
+        }
+      ],
+      "theme": {
+        "glowColor": "rgba(255, 197, 57, 0.7)",
+        "borderColor": "#ffda65",
+        "primaryColor": "#ffd052",
+        "secondaryColor": "#bc182e"
       },
       "createdAt": "2025-08-05T18:12:25.866Z",
       "updatedAt": "2025-08-05T18:12:25.866Z"
@@ -377,8 +475,8 @@
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 120,
-      "accuracy": 90,
+      "power": 100,
+      "accuracy": 80,
       "healamount": 0,
       "targetTypes": [
         "single"
@@ -435,7 +533,7 @@
       "moveType": "physical",
       "contact": true,
       "exceptionHandler": null,
-      "moveSound": null,
+      "moveSound": "malevolent_shrine.mp3",
       "animation": null,
       "relatedCharacters": [
         {
@@ -837,7 +935,7 @@
       "moveType": "special",
       "contact": false,
       "exceptionHandler": null,
-      "moveSound": null,
+      "moveSound": "infinite_void.mp3",
       "animation": null,
       "relatedCharacters": [
         {
@@ -1216,6 +1314,293 @@
       ],
       "description": "Slash two targets for special damage. Each takes less damage when you target both enemies. 70 power, 100% accuracy per target.",
       "cooldown": 0
+    },
+    {
+      "id": 26,
+      "name": "Shadow Clone Jutsu",
+      "categories": [
+        "protection"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [
+        "buff"
+      ],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat": "evasion",
+          "stage": 1
+        }
+      ],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 95,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": "shadow_clone_jutsu.mp3",
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 6,
+          "name": "Naruto"
+        }
+      ],
+      "description": "Create shadow clones to raise your Evasion by 1 stage until you switch out. 95% accuracy.",
+      "cooldown": 0
+    },
+    {
+      "id": 27,
+      "name": "Rasengan",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 90,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 6,
+          "name": "Naruto"
+        }
+      ],
+      "description": "Hit one target with a spinning ball of chakra. Deals special damage without making contact. 90 power, 100% accuracy.",
+      "cooldown": 0
+    },
+    {
+      "id": 28,
+      "name": "Sage Mode",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat":"spAttack",
+          "stage": 2
+        }
+      ],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 6,
+          "name": "Naruto"
+        }
+      ],
+      "description": "Raise your Special Attack by 2 stages until you switch out. This makes Rasengan hit harder. 100% accuracy. 2-turn cooldown.",
+      "cooldown": 2
+    },
+    {
+      "id": 29,
+      "name": "Substitute",
+      "category": "EXCEPTION",
+      "target": "SELF",
+      "categories": [
+        "exception"
+      ],
+      "roles": [],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": ["self"],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 6,
+          "name": "Naruto"
+        }
+      ],
+      "description": "Spend 25% of max HP, rounded down, to create a decoy with that much HP. It blocks direct hits and targeted debuffs until it breaks or you switch out. You need more HP than the cost. 5-turn cooldown.",
+      "cooldown": 5
+    },
+    {
+      "id": 30,
+      "name": "Gum-Gum Pistol",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 80,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "physical",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 7,
+          "name": "Monkey D. Luffy"
+        }
+      ],
+      "description": "Stretch your arm to punch one target. Deals physical damage and makes contact. 80 power, 100% accuracy.",
+      "cooldown": 0
+    },
+    {
+      "id": 31,
+      "name": "Bazooka",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 70,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "double"
+      ],
+      "duration": 1,
+      "moveType": "physical",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 7,
+          "name": "Monkey D. Luffy"
+        }
+      ],
+      "description": "Strike two targets with a two-handed physical attack. Damage per target drops when you target both enemies. 70 power, 100% accuracy per target.",
+      "cooldown": 0
+    },
+    {
+      "id": 32,
+      "name": "Bajrang Gun",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 110,
+      "accuracy": 80,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "physical",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": "Bajrang_Gun.mp3",
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 7,
+          "name": "Monkey D. Luffy"
+        }
+      ],
+      "description": "Slam one target with a giant fist. This physical contact attack hits harder than Gum-Gum Pistol but can miss more often. 110 power, 80% accuracy.",
+      "cooldown": 0
+    },
+    {
+      "id": 33,
+      "name": "Giant Power",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat":"defense",
+          "stage": 2
+        }
+      ],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "duration": 1,
+      "moveType": "physical",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 7,
+          "name": "Monkey D. Luffy"
+        }
+      ],
+      "description": "Raise your Defense by 2 stages until you switch out, reducing damage from physical attacks. 100% accuracy. 2-turn cooldown.",
+      "cooldown": 2
     }
   ]
 }

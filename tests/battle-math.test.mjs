@@ -3,7 +3,7 @@ import test from "node:test";
 import { calculateDamage } from "../socket-server/src/battleEngine/damage.ts";
 import { ensureBattleCard, processTurn, replaceFainted, replacementSlots, triggerBattleStartSwitchIns } from "../socket-server/src/battleEngine/engine.ts";
 import { applyStatStage, battleStats, getStatValue, hitChance, recalcCurrentStats } from "../socket-server/src/battleEngine/statStages.ts";
-import { getLocalCharacters } from "../lib/localDb.ts";
+import { getLocalCharacters, getRosterCharacters, readBackupDb } from "../lib/localDb.ts";
 import { strikeCue } from "../lib/battleEngine/shardStrike.ts";
 
 function fighter(player, hp = 200) {
@@ -15,6 +15,174 @@ function fighter(player, hp = 200) {
 }
 
 const move = { name: "Test", category: "DAMAGE", power: 70, accuracy: 100, moveType: "physical" };
+
+test("roster shows saved values while battle setup scales each fighter once", () => {
+  const roster = getRosterCharacters();
+  const fighters = getLocalCharacters();
+  for (const saved of readBackupDb().characters) {
+    const card = roster.find(c => c.id === saved.id);
+    const fighter = fighters.find(c => c.id === saved.id);
+    assert.deepEqual(card.stats, saved.stats);
+    assert.deepEqual(fighter.stats, battleStats(saved.stats));
+    assert.deepEqual(card.theme, saved.theme);
+    assert.deepEqual(card.movePool, fighter.movePool);
+  }
+});
+
+test("Gear Change rolls every third round, skips capped stats and stops after five boosts", t => {
+  const character = getLocalCharacters().find(c => c.name === "Monkey D. Luffy");
+  const luffy = ensureBattleCard({ character, player: "Player 1", deckid: "luffy", maxHP: 200 });
+  const start = { player1Deck: [luffy], player2Deck: [fighter("Player 2")], round: 1 };
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  const stats = ["attack", "defense", "spAttack", "spDefense", "speed", "accuracy", "evasiveness"];
+  for (const [i, stat] of stats.entries()) {
+    roll = (i + 0.5) / stats.length;
+    const card = processTurn({ ...start, round: 3 }, []).newState.player1Deck[0];
+    assert.deepEqual(card.statStages, { ...luffy.statStages, [stat]: 1 });
+  }
+  let state = start;
+  for (let round = 1; round <= 18; round++) {
+    const { newState, log } = processTurn(state, []);
+    state = JSON.parse(JSON.stringify(newState));
+    const count = Math.min(5, Math.floor(round / 3));
+    assert.equal(state.player1Deck[0].gearChangeCount, count);
+    assert.equal(state.player1Deck[0].statStages.evasiveness, count);
+    assert.equal(log.some(e => e.message.includes("Gear Change")), round % 3 === 0 && round <= 15);
+  }
+  assert.equal(triggerBattleStartSwitchIns(state).newState.player1Deck[0].gearChangeCount, 0);
+  for (const stat of stats) luffy.statStages[stat] = 6;
+  assert.equal(processTurn({ ...start, round: 3 }, []).newState.player1Deck[0].gearChangeCount, 0);
+  luffy.statStages.speed = 5;
+  assert.equal(processTurn({ ...start, round: 3 }, []).newState.player1Deck[0].statStages.speed, 6);
+  const reserve = { ...fighter("Player 1"), deckid: "reserve" };
+  state.player1Deck.push(fighter("Player 1"), reserve);
+  for (const [outgoing, incoming] of [[luffy, reserve], [reserve, luffy]]) {
+    state = processTurn(state, [{ player: luffy.player, deckid: outgoing.deckid, actionType: "swap",
+      swapTarget: { activeIndex: 0, benchIndex: 0, benchDeckid: incoming.deckid } }]).newState;
+  }
+  assert.equal(state.round, 21);
+  const returned = processTurn(state, []).newState.player1Deck[0];
+  assert.equal(returned.gearChangeCount, 5);
+  assert.equal(returned.statStages.evasiveness, 0);
+});
+
+test("Chakra Restore clears boosts and penalties every fifth round only while active", () => {
+  const character = getLocalCharacters().find(c => c.name === "Naruto");
+  const naruto = ensureBattleCard({ character, player: "Player 1", deckid: "n", maxHP: 200, currentHP: 120 });
+  const base = { ...naruto.currentStats };
+  naruto.substituteHP = 18;
+  Object.assign(naruto.statStages, { attack: 6, defense: -6, spAttack: 2, spDefense: -3,
+    speed: 1, accuracy: -1, evasiveness: 2 });
+  const start = { player1Deck: [naruto], player2Deck: [fighter("Player 2")], round: 4 };
+  const fourth = processTurn(start, []).newState;
+  assert.deepEqual(fourth.player1Deck[0].statStages, naruto.statStages);
+  const fifth = processTurn(fourth, []);
+  const clean = fifth.newState.player1Deck[0];
+  assert.deepEqual(clean.statStages, { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0,
+    speed: 0, accuracy: 0, evasiveness: 2 });
+  assert.deepEqual(clean.currentStats, base);
+  assert.equal(clean.substituteHP, 18);
+  const triggers = result => result.log.filter(e => e.message.includes("Chakra Restore")).length;
+  assert.equal(triggers(fifth), 1);
+  assert.equal(triggers(processTurn({ ...fifth.newState, round: 10 }, [])), 0);
+  assert.equal(triggers(processTurn({ ...start, round: 10 }, [])), 1);
+  assert.equal(triggers(processTurn({ ...start, round: 5, player1Deck: [
+    fighter("Player 1"), { ...fighter("Player 1"), deckid: "ally" }, naruto,
+  ] }, [])), 0);
+});
+
+test("Substitute pays a quarter, blocks direct effects and discards excess damage", t => {
+  t.mock.method(Math, "random", () => 0.5);
+  const sub = getLocalCharacters().find(c => c.name === "Naruto").movePool.find(m => m.id === 29);
+  const actor = fighter("Player 1"), opponent = fighter("Player 2");
+  actor.character.movePool = [sub];
+  actor.maxHP = 199;
+  const start = { round: 1, player1Deck: [actor], player2Deck: [opponent] };
+  const targets = [{ player: actor.player, deckid: actor.deckid, targetIndex: 0 }];
+  const cast = { player: actor.player, deckid: actor.deckid, move: sub, targets };
+  const attack = { player: opponent.player, deckid: opponent.deckid, targets,
+    move: { ...move, effects: [{ type: "BURN", target: "TARGET", chance: 100 }] } };
+  actor.currentHP = 49;
+  const failed = processTurn(start, [cast]).newState.player1Deck[0];
+  assert.equal(failed.currentHP, 49);
+  assert.equal(failed.moveCooldowns.Substitute, undefined);
+  actor.currentHP = 50;
+  assert.equal(processTurn(start, [cast]).newState.player1Deck[0].currentHP, 1);
+  actor.currentHP = 199;
+  const created = processTurn(start, [cast]).newState;
+  assert.equal(created.player1Deck[0].currentHP, 150);
+  assert.equal(created.player1Deck[0].substituteHP, 49);
+  assert.equal(created.player1Deck[0].moveCooldowns.Substitute, 5);
+  const hit = processTurn(JSON.parse(JSON.stringify(created)), [attack]);
+  const shield = hit.newState.player1Deck[0].substituteHP;
+  assert.ok(shield > 0 && shield < 49);
+  assert.equal(hit.newState.player1Deck[0].status, null);
+  assert.ok(hit.log.some(e => e.substituteUpdate?.hp === shield && strikeCue(e)));
+  const broken = processTurn(hit.newState, [attack]).newState;
+  assert.equal(broken.player1Deck[0].substituteHP, 0);
+  assert.equal(broken.player1Deck[0].currentHP, 150);
+  assert.equal(broken.player1Deck[0].status, null);
+  assert.equal(processTurn(broken, [attack]).newState.player1Deck[0].status, "burn");
+  const debuff = { ...attack, move: { ...move, power: 0, affectedStats: [{ stat: "attack", stage: -1 }] } };
+  const protectedCard = processTurn(created, [debuff]).newState.player1Deck[0];
+  assert.equal(protectedCard.statStages.attack, 0);
+  assert.equal(protectedCard.substituteHP, 49);
+  created.player1Deck[0].moveCooldowns = {};
+  created.player1Deck[0].status = "poison";
+  const repeat = processTurn(created, [cast]).newState.player1Deck[0];
+  assert.equal(repeat.currentHP, 126);
+  assert.equal(repeat.substituteHP, 49);
+  assert.equal(repeat.moveCooldowns.Substitute, undefined);
+  created.player1Deck[0].status = null;
+  created.player1Deck[0].character.abilities = [{ id: "regeneration" }];
+  const healed = processTurn(created, []).newState.player1Deck[0];
+  assert.equal(healed.currentHP, 159);
+  assert.equal(healed.substituteHP, 49);
+  created.player1Deck.push({ ...actor, deckid: "partner" }, { ...actor, deckid: "reserve" });
+  const swapped = processTurn(created, [{ ...cast, actionType: "swap",
+    swapTarget: { activeIndex: 0, benchDeckid: "reserve", benchIndex: 0 } }]).newState;
+  assert.equal(swapped.player1Deck[2].substituteHP, 0);
+});
+
+test("Shadow Swap copies one enemy ability per entry and never removes the original", t => {
+  const roster = getLocalCharacters();
+  const make = (name, player) => ensureBattleCard({
+    character: roster.find(c => c.name === name), deckid: player + name, player, maxHP: 200, currentHP: 150,
+  });
+  const jin = make("Sung Jinwoo", "Player 1");
+  const sukuna = make("Sukuna", "Player 2");
+  const gojo = make("Satoru Gojo", "Player 2");
+  const start = { player1Deck: [jin, fighter("Player 1"), make("Akaza", "Player 1")],
+    player2Deck: [sukuna, gojo], round: 1 };
+  let roll = 0.4;
+  t.mock.method(Math, "random", () => roll);
+  const { newState: first, log } = triggerBattleStartSwitchIns(start);
+  assert.equal(first.player1Deck[0].copiedAbility.id, "intimidate");
+  assert.equal(first.player2Deck[0].character.abilities[0].id, "intimidate");
+  assert.equal(first.player2Deck[1].statStages.attack, -1);
+  assert.ok(log.some(e => e.message.includes("copied Sukuna's Intimidate")));
+  const swap = state => processTurn(state, [{
+    player: jin.player, actionType: "swap", deckid: state.player1Deck[0].deckid,
+    swapTarget: { activeIndex: 0, benchIndex: 0, benchDeckid: state.player1Deck[2].deckid },
+  }]).newState;
+  roll = 0.9;
+  const bench = swap(first);
+  assert.equal(bench.player1Deck[2].copiedAbility, undefined);
+  const back = swap(bench);
+  assert.equal(back.player1Deck[0].copiedAbility.id, "limitless");
+  assert.equal(jin.character.abilities[0].id, "shadow_swap");
+
+  const replacement = replaceFainted({ round: 2, phase: "REPLACING",
+    player1Deck: [{ ...fighter("Player 1", 0), deckid: "fallen" }, start.player1Deck[1], jin],
+    player2Deck: [make("Akaza", "Player 2"), fighter("Player 2"), gojo],
+  }, [jin.deckid], []).newState;
+  const next = processTurn(JSON.parse(JSON.stringify(replacement)), []).newState;
+  assert.equal(next.player1Deck[0].copiedAbility.id, "regeneration");
+  assert.equal(next.player1Deck[0].currentHP, 160);
+  const mirror = triggerBattleStartSwitchIns({ ...start, player2Deck: [make("Sung Jinwoo", "Player 2")] });
+  assert.equal(mirror.newState.player1Deck[0].copiedAbility, undefined);
+});
 
 test("one shard per connected target, including criticals, with no extra shard for recoil or misses", t => {
   let roll = 0;
@@ -154,6 +322,7 @@ test("double knockouts require exactly the healthy reserves and do not consume t
 test("Shadow Extraction rolls once for a single fainted fighter on either field or bench", t => {
   const jinwoo = getLocalCharacters().find(c => c.name === "Sung Jinwoo");
   const extraction = jinwoo.movePool.find(m => m.id === 21);
+  extraction.moveSound = "revive.mp3";
   assert.equal(extraction.category, "EXCEPTION");
   assert.deepEqual(extraction.targetTypes, ["single"]);
   assert.equal(extraction.accuracy, 50);
@@ -176,6 +345,7 @@ test("Shadow Extraction rolls once for a single fainted fighter on either field 
     }, [{ player: actor.player, deckid: actor.deckid, move, targets }]);
   }
   const { newState, log } = cast([target]);
+  assert.equal(log.find(e => e.type === "move").moveSound, "revive.mp3");
   assert.equal(newState.player1Deck[1].currentHP, 54);
   assert.equal(newState.player1Deck[1].currentStats.hp, 54);
   assert.equal(newState.faintedPlayer1.fallen, false);
@@ -204,6 +374,7 @@ test("Shadow Extraction rolls once for a single fainted fighter on either field 
   const miss = cast([target], false, { ...extraction, accuracy: 100, cooldown: 0 });
   assert.equal(miss.newState.player1Deck[1].currentHP, 0);
   assert.ok(miss.log.some(e => e.type === "miss"));
+  assert.ok(!miss.log.some(e => e.moveSound));
   roll = 0;
   assert.equal(miss.newState.player1Deck[0].moveCooldowns[extraction.name], undefined);
   const retry = { player: actor.player, deckid: actor.deckid, move: extraction, targets: [target] };
@@ -237,14 +408,16 @@ test("regular moves start cooldown only when at least one target is hit", t => {
   const start = { player1Deck: [actor], player2Deck: enemies, round: 1 };
   const targets = enemies.map(({ player, deckid }, targetIndex) => ({ player, deckid, targetIndex }));
   const action = { player: actor.player, deckid: actor.deckid, targets,
-    move: { ...move, accuracy: 50, cooldown: 2, target: "DOUBLE" } };
+    move: { ...move, accuracy: 50, cooldown: 2, target: "DOUBLE", moveSound: "strike.mp3" } };
   const rng = t.mock.method(Math, "random", () => 0.8);
   const missed = processTurn(start, [action]);
   assert.equal(missed.log.filter(e => e.type === "miss").length, 2);
+  assert.ok(!missed.log.some(e => e.moveSound));
   assert.equal(missed.newState.player1Deck[0].moveCooldowns[move.name], undefined);
   // Miss the first enemy and hit the second.
   rng.mock.mockImplementationOnce(() => 0.1, rng.mock.callCount() + 2);
   const partial = processTurn(missed.newState, [action]).newState;
+  assert.equal(partial.log.filter(e => e.moveSound === "strike.mp3").length, 1);
   assert.equal(partial.player2Deck[0].currentHP, 200);
   assert.ok(partial.player2Deck[1].currentHP < 200);
   assert.equal(partial.player1Deck[0].moveCooldowns[move.name], 2);

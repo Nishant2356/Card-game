@@ -2,6 +2,17 @@ import type { BattleCard, BattleLogEntry, Move, SelectedMove } from "../types";
 import { createDefaultStatStages, recalcCurrentStats } from "./statStages";
 
 const SHADOW_EXTRACTION = 21;
+const SUBSTITUTE = 29;
+
+export function substituteFailure(move: Move, hp: number, maxHP: number, substituteHP = 0) {
+  if (move.id !== SUBSTITUTE) return;
+  if (substituteHP > 0) return "A substitute is already active.";
+  if (hp <= substituteCost(maxHP)) return "Not enough HP to create a substitute.";
+}
+
+function substituteCost(maxHP: number) {
+  return Math.max(1, Math.floor(maxHP / 4));
+}
 
 export function isException(move: Move) {
   return move.category?.toUpperCase() === "EXCEPTION" || !!move.categories?.includes("exception");
@@ -29,6 +40,7 @@ const shadowExtraction: Handler = (actor, teams, targets, move) => {
   actor.lockedMoveIds = [...(actor.lockedMoveIds ?? []), SHADOW_EXTRACTION];
   target.currentHP = Math.max(1, Math.floor(target.maxHP * 30 / 100));
   target.status = null;
+  target.substituteHP = 0;
   target.sleepTurns = 0;
   target.hasFlinched = false;
   target.flashFireActive = false;
@@ -42,7 +54,22 @@ const shadowExtraction: Handler = (actor, teams, targets, move) => {
   };
 };
 
-const handlers = new Map<number, Handler>([[SHADOW_EXTRACTION, shadowExtraction]]);
+const substitute: Handler = (actor, _teams, _targets, move) => {
+  const failure = substituteFailure(move, actor.currentHP, actor.maxHP, actor.substituteHP);
+  if (failure) return { type: "miss", sound: "miss", message: failure };
+  const cost = substituteCost(actor.maxHP);
+  actor.currentHP -= cost;
+  actor.currentStats.hp = actor.currentHP;
+  actor.substituteHP = cost;
+  return {
+    type: "effect", sound: "stat_up", actorDeckid: actor.deckid,
+    message: actor.character.name + " spent " + cost + " HP to create a substitute!",
+    hpUpdates: [{ deckid: actor.deckid, currentHP: actor.currentHP }],
+    substituteUpdate: { deckid: actor.deckid, hp: cost },
+  };
+};
+
+const handlers = new Map<number, Handler>([[SHADOW_EXTRACTION, shadowExtraction], [SUBSTITUTE, substitute]]);
 
 export function executeException(actor: BattleCard, teams: Teams, selection: SelectedMove): BattleLogEntry {
   const id = selection.move.id;

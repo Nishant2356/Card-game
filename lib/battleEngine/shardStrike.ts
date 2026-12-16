@@ -9,7 +9,8 @@ export function strikeCue(entry: BattleLogEntry | undefined) {
   if (!entry?.actorDeckid || entry.type !== "effect" ||
       (entry.sound !== "hit" && entry.sound !== "crit")) return;
   const target = entry.targetDeckids?.[0];
-  if (!target || target === entry.actorDeckid || !entry.hpUpdates?.some(h => h.deckid === target)) return;
+  if (!target || target === entry.actorDeckid) return;
+  if (entry.substituteUpdate?.deckid !== target && !entry.hpUpdates?.some(h => h.deckid === target)) return;
   return { source: entry.actorDeckid, target, critical: entry.sound === "crit" };
 }
 

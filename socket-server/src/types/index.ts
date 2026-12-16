@@ -271,6 +271,9 @@ export type Character = {
  * it holds the character reference PLUS all mutable battle state.
  */
 export type BattleCard = {
+  gearChangeCount?: number;
+  substituteHP?: number;
+  copiedAbility?: AbilityDefinition;
   deckid: string;
   player: PlayerType;
   character: Character & { selectedMoves: Move[] };
@@ -307,6 +310,9 @@ export type BattleCard = {
  * Will be migrated in Step 9 (UI replay refactor).
  */
 export type Deck = {
+  gearChangeCount?: number;
+  substituteHP?: number;
+  copiedAbility?: AbilityDefinition;
   lockedMoveIds?: Move["id"][];
   deckid: string;
   player: PlayerType;
@@ -394,6 +400,7 @@ export type BattleLogSound =
   | "ability";
 
 export type BattleLogEntry = {
+  substituteUpdate?: { deckid: string; hp: number };
   type: "move" | "effect" | "ability" | "faint" | "miss" | "swap" | "crit" | "status";
   message: string;
   actorDeckid?: string;      // who caused this event

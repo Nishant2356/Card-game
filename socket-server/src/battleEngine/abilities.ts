@@ -12,8 +12,8 @@ import {
   StatName,
   StatusCondition,
 } from "../types";
-import { resolveAbilityId } from "../constants/abilities";
-import { applyStatStage, recalcCurrentStats } from "./statStages";
+import { getAbilityDefinition, resolveAbilityId } from "../constants/abilities";
+import { applyStatStage, MAX_STAGE, recalcCurrentStats } from "./statStages";
 
 export type AbilityEffectResult = {
   triggered: boolean;
@@ -41,6 +41,7 @@ function createEmptyResult(): AbilityEffectResult {
  * Returns ALL ability IDs on a BattleCard (supports both array format and legacy object format).
  */
 export function getCardAbilityIds(card: BattleCard): string[] {
+  if (card.copiedAbility) return [card.copiedAbility.id];
   const abilities: any = card.character.abilities;
   if (!abilities) return [];
 
@@ -61,6 +62,7 @@ export function hasCardAbility(card: BattleCard, abilityId: string): boolean {
 }
 
 export type AbilityHookContext = {
+  round?: number;
   hook: AbilityHookType;
   card: BattleCard; // the card whose abilities are being checked
   attacker?: BattleCard;
@@ -112,7 +114,7 @@ export function abilityBattleEffects(ctx: AbilityHookContext): AbilityEffectResu
         break;
 
       case "ON_TURN_END":
-        handleOnTurnEnd(ctx.card, abilityId, result);
+        handleOnTurnEnd(ctx.card, abilityId, result, ctx.round);
         break;
 
       case "ON_FAINT":
@@ -138,6 +140,31 @@ function handleOnSwitchIn(
   result: AbilityEffectResult
 ) {
   switch (abilityId) {
+    case "shadow_swap": {
+      // Pick the fighter first so a fighter with two abilities doesn't get twice the odds.
+      const eligible = allActiveCards
+        .filter(other => other.player !== card.player && other.currentHP > 0)
+        .map(other => ({ other, ids: getCardAbilityIds(other).filter(id => id !== "shadow_swap") }))
+        .filter(({ ids }) => ids.length > 0);
+      if (!eligible.length) return;
+      const { other, ids } = eligible[Math.floor(Math.random() * eligible.length)];
+      const id = ids[Math.floor(Math.random() * ids.length)];
+      const source = other.copiedAbility ?? Object.values(other.character.abilities)
+        .find(ability => resolveAbilityId(ability) === id);
+      const definition = getAbilityDefinition(id);
+      card.copiedAbility = {
+        id, name: source?.name || definition?.name || id,
+        description: source?.description || definition?.description || "",
+      };
+      result.triggered = true;
+      handleOnSwitchIn(card, id, allActiveCards, result);
+      result.logEntries.unshift({
+        type: "ability", actorDeckid: card.deckid, targetDeckids: [other.deckid],
+        message: `Shadow Swap! ${card.character.name} copied ${other.character.name}'s ${card.copiedAbility.name}!`,
+        delay: 1750,
+      });
+      break;
+    }
     case "intimidate": {
       const enemies = allActiveCards.filter(
         (c) => c.player !== card.player && c.currentHP > 0
@@ -146,6 +173,7 @@ function handleOnSwitchIn(
 
       const affectedTargets: BattleCard[] = [];
       for (const enemy of enemies) {
+        if (enemy.substituteHP) continue;
         // Pokémon Emerald: Clear Body, White Smoke, and Hyper Cutter block Intimidate
         if (
           hasCardAbility(enemy, "clear_body") ||
@@ -366,12 +394,51 @@ function handleOnDamageTaken(
   }
 }
 
+const gearStats = [
+  ["attack", "Attack"], ["defense", "Defense"],
+  ["spAttack", "Special Attack"], ["spDefense", "Special Defense"],
+  ["speed", "Speed"], ["accuracy", "Accuracy"], ["evasiveness", "Evasion"],
+] as const;
+
 function handleOnTurnEnd(
   card: BattleCard,
   abilityId: string,
-  result: AbilityEffectResult
+  result: AbilityEffectResult,
+  round?: number
 ) {
   switch (abilityId) {
+    case "gear_change": {
+      const count = card.gearChangeCount ?? 0;
+      if (!round || round % 3 !== 0 || count >= 5) break;
+      const eligible = gearStats.filter(([stat]) => card.statStages[stat] < MAX_STAGE);
+      if (!eligible.length) break;
+      const [stat, label] = eligible[Math.floor(Math.random() * eligible.length)];
+      card.gearChangeCount = count + 1;
+      result.triggered = true;
+      result.statStageChanges.push({ deckid: card.deckid, stat, stages: 1 });
+      result.logEntries.push({
+        type: "ability", actorDeckid: card.deckid, sound: "stat_up", delay: 1600,
+        message: `${card.character.name}'s Gear Change raised ${label} by 1 stage! (${count + 1}/5)`,
+      });
+      break;
+    }
+    case "chakra_restore": {
+      if (!round || round % 5 !== 0) break;
+      const stats = ["attack", "defense", "spAttack", "spDefense", "speed", "accuracy"] as const;
+      const changed = stats.filter(stat => card.statStages[stat]);
+      if (!changed.length) break;
+      for (const stat of changed) {
+        result.statStageChanges.push({ deckid: card.deckid, stat, stages: -card.statStages[stat] });
+      }
+      result.triggered = true;
+      result.logEntries.push({
+        type: "ability",
+        actorDeckid: card.deckid,
+        message: `${card.character.name}'s Chakra Restore reset stat changes except evasion!`,
+        delay: 1600,
+      });
+      break;
+    }
     case "speed_boost": {
       result.triggered = true;
       result.statStageChanges.push({ deckid: card.deckid, stat: "speed", stages: 1 });

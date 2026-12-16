@@ -152,7 +152,7 @@ export default function CharacterCard({
               </div>
             )}
 
-            {/* Bottom Gradient Overlay with Name + Level 50 Stats */}
+            {/* Bottom Gradient Overlay with Name + Base Stats */}
             <div className="relative z-10 pt-10 pb-2.5 px-2.5 bg-gradient-to-t from-black/95 via-black/80 to-transparent">
               <h3 className="text-center text-white font-extrabold text-xs tracking-wider uppercase leading-tight drop-shadow mb-2 line-clamp-2">
                 {character.name}

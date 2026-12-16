@@ -146,10 +146,10 @@ export default function CharacterDetailsView({
             )}
           </div>
 
-          {/* Level 50 attributes */}
+          {/* Saved base attributes */}
           <div>
             <div className="text-[11px] uppercase tracking-wider text-white/50 font-bold mb-2.5">
-              Base Attributes
+              Base stats <span className="normal-case tracking-normal font-normal">· Battles use level 50</span>
             </div>
             <div className="space-y-2.5">
               {[
@@ -167,7 +167,7 @@ export default function CharacterDetailsView({
                   <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full bg-gradient-to-r ${bar}`}
-                      style={{ width: `${Math.min(100, Math.max(0, val * 100 / (label === "HP" ? 330 : 275)))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, val * 100 / 255))}%` }}
                     />
                   </div>
                   <span className={`w-8 text-right text-xs font-extrabold ${text}`}>{val}</span>
@@ -270,9 +270,6 @@ export default function CharacterDetailsView({
               background: `radial-gradient(ellipse at center, ${theme.borderColor}, transparent 70%)`,
             }}
           />
-          <p className="mt-2 text-[11px] text-white/45">
-            Hover over card to tilt in 3D
-          </p>
         </section>
 
         {/* RIGHT PANEL: Move Pool Customization + ! Move Inspector */}
