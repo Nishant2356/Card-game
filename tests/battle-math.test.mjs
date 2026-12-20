@@ -502,3 +502,356 @@ test("Sung Jinwoo's saved Stealth raises only his evasion and makes an incoming 
   assert.equal(team[0].statStages.evasiveness, 0);
   assert.equal(team[1].statStages.evasiveness, 1);
 });
+
+function applyCondition(attack, target = fighter("Player 2"), actor = fighter("Player 1")) {
+  return processTurn({ round: 1, player1Deck: [actor], player2Deck: [target] }, [{
+    deckid: actor.deckid, player: actor.player, move: attack,
+    targets: [{ player: target.player, deckid: target.deckid, targetIndex: 0 }],
+  }]);
+}
+
+test("Doma's Freezing Fog has one 80% hit check, respects substitutes and thaws before acting", t => {
+  let roll = 0.79999;
+  t.mock.method(Math, "random", () => roll);
+  const fog = getLocalCharacters().find(c => c.id === 8).movePool.find(m => m.id === 34);
+  assert.deepEqual(fog.targetTypes, ["single"]);
+  assert.deepEqual(fog.statuseffects, [{ effectname: "freeze", accuracy: 100 }]);
+  const hit = applyCondition(fog);
+  const frozen = hit.newState.player2Deck[0];
+  assert.equal(frozen.status, "freeze");
+  assert.equal(frozen.currentHP, 200);
+  const actor = fighter("Player 1");
+  actor.character.movePool = [fog];
+  const enemy = fighter("Player 2");
+  const pair = [enemy, { ...enemy, deckid: "second" }];
+  const single = processTurn({ round: 1, player1Deck: [actor], player2Deck: pair }, [{
+    deckid: actor.deckid, player: actor.player, move: { id: fog.id },
+    targets: pair.map(({ player, deckid }, targetIndex) => ({ player, deckid, targetIndex })),
+  }]);
+  assert.deepEqual(single.newState.player2Deck.map(c => c.status), ["freeze", null]);
+  assert.equal(hit.newState.player1Deck[0].moveCooldowns[fog.name], 2);
+  assert.ok(hit.log.some(e => e.statusUpdate?.status === "freeze"));
+  assert.equal(applyCondition(fog, { ...fighter("Player 2"), substituteHP: 20 }).newState.player2Deck[0].status, null);
+  roll = 0.8;
+  const miss = applyCondition(fog);
+  assert.equal(miss.newState.player2Deck[0].status, null);
+  assert.equal(miss.newState.player1Deck[0].moveCooldowns[fog.name], undefined);
+  const act = () => applyCondition(move, fighter("Player 2"), { ...fighter("Player 1"), status: "freeze" });
+  roll = 0.2;
+  assert.equal(act().newState.player2Deck[0].currentHP, 200);
+  roll = 0.199;
+  const thaw = act();
+  assert.equal(thaw.newState.player1Deck[0].status, null);
+  assert.ok(thaw.newState.player2Deck[0].currentHP < 200);
+});
+
+test("status rows roll in order, respect existing conditions and tick burn and poison", t => {
+  t.mock.method(Math, "random", () => 0.5);
+  const attack = { ...move, power: 0, statuseffects: [
+    { effectname: "sleep", accuracy: 0 }, { effectname: "burn", accuracy: 50 },
+    { effectname: "poisoned", accuracy: 100 }, { effectname: "freeze", accuracy: 100 },
+  ] };
+  const poisoned = applyCondition(attack).newState.player2Deck[0];
+  assert.equal(poisoned.status, "poison");
+  assert.equal(poisoned.currentHP, 175);
+  const burn = { ...attack, statuseffects: [{ effectname: "burn", accuracy: 51 }] };
+  assert.equal(applyCondition(burn, poisoned).newState.player2Deck[0].status, "poison");
+  const burned = applyCondition(burn).newState.player2Deck[0];
+  assert.equal(burned.status, "burn");
+  assert.equal(burned.currentHP, 175);
+});
+
+test("paralysis quarters speed and sleep blocks up to four actions across serialized turns", t => {
+  let roll = 0.99;
+  t.mock.method(Math, "random", () => roll);
+  const inflict = effectname => applyCondition({ ...move, power: 0,
+    statuseffects: [{ effectname, accuracy: 100 }] }).newState.player2Deck[0];
+  const act = actor => applyCondition(move, fighter("Player 2"), {
+    ...JSON.parse(JSON.stringify(actor)), deckid: "Player 1", player: "Player 1",
+  }).newState;
+  let sleeper = inflict("sleep");
+  for (let i = 0; i < 4; i++) {
+    const state = act(sleeper);
+    assert.equal(state.player2Deck[0].currentHP, 200);
+    sleeper = state.player1Deck[0];
+  }
+  assert.ok(act(sleeper).player2Deck[0].currentHP < 200);
+  const slowed = inflict("paralysis");
+  assert.equal(slowed.currentStats.speed, 25);
+  roll = 0.249;
+  assert.equal(act(slowed).player2Deck[0].currentHP, 200);
+  roll = 0.25;
+  assert.ok(act(slowed).player2Deck[0].currentHP < 200);
+});
+
+function iceBattle() {
+  const doma = fighter("Player 1");
+  doma.character.movePool = getLocalCharacters().find(c => c.id === 8).movePool;
+  const enemy = deckid => ({ ...fighter("Player 2"), deckid });
+  return { round: 1, player1Deck: [doma], player2Deck: ["a","b","c","d"].map(enemy) };
+}
+
+function castIce(state, id) {
+  const actor = state.player1Deck[0];
+  const move = actor.character.movePool.find(m => m.id === id);
+  const target = move.target === "SELF" ? actor : state.player2Deck[0];
+  return processTurn(JSON.parse(JSON.stringify(state)), [{
+    player: actor.player, deckid: actor.deckid, move,
+    targets: [{ player: target.player, targetIndex: 0, deckid: target.deckid }],
+  }]).newState;
+}
+
+test("Frozen Lotuses affects four upcoming switch windows and leaves the bench untouched", () => {
+  let state = castIce(iceBattle(), 35);
+  assert.equal(state.player2Deck[0].currentHP, 200);
+  for (let i = 1; i <= 5; i++) {
+    const [actor,,reserve] = state.player2Deck;
+    state = processTurn(state, [{ actionType: "swap", player: actor.player, deckid: actor.deckid,
+      swapTarget: { activeIndex: 0, benchIndex: 0, benchDeckid: reserve.deckid } }]).newState;
+    const entered = state.player2Deck[0];
+    assert.equal(entered.currentHP, reserve.currentHP - (i <= 4 ? 25 : 0));
+    assert.equal(entered.statStages.speed, i <= 4 ? -1 : 0);
+    assert.equal(state.player2Deck[2].statStages.speed, 0);
+  }
+});
+
+test("lotus KOs during forced entry can require another reserve or decide the game", () => {
+  const state = castIce(iceBattle(), 35);
+  state.phase = "REPLACING";
+  for (const [i, hp] of [0,0,25,100].entries()) {
+    state.player2Deck[i].currentStats.hp = state.player2Deck[i].currentHP = hp;
+  }
+  const filled = replaceFainted(state, [], ["c","d"]).newState;
+  assert.equal(filled.player2Deck[1].currentHP, 75);
+  assert.equal(filled.player2Deck[1].statStages.speed, -1);
+  assert.equal(filled.activePlayer2Count, 1);
+  assert.equal(filled.round, state.round);
+  state.player2Deck[3].currentStats.hp = state.player2Deck[3].currentHP = 1;
+  assert.equal(replaceFainted(state, [], ["c","d"]).newState.winner, "Player 1");
+  state.player2Deck[1].currentStats.hp = state.player2Deck[1].currentHP = 100;
+  assert.equal(replaceFainted(state, [], ["c"]).newState.phase, "REPLACING");
+});
+
+test("Arctic Execution doubles power and only thaws on direct damage", t => {
+  let roll = 0.5;
+  t.mock.method(Math, "random", () => roll);
+  const state = iceBattle();
+  const target = state.player2Deck[0];
+  const damage = power => calculateDamage(state.player1Deck[0], target, { ...move, moveType: "special", power }, false, false, 93);
+  assert.equal(castIce(state, 36).player2Deck[0].currentHP, 200 - damage(65));
+  target.status = "freeze";
+  const result = castIce(state, 36);
+  assert.equal(result.player2Deck[0].currentHP, 200 - damage(130));
+  assert.equal(result.player2Deck[0].status, null);
+  target.substituteHP = 1;
+  assert.equal(castIce(state, 36).player2Deck[0].status, "freeze");
+  target.substituteHP = 0;
+  target.statStages.evasiveness = 6;
+  roll = 0.99;
+  const miss = castIce(state, 36);
+  assert.equal(miss.player2Deck[0].status, "freeze");
+  assert.equal(miss.player1Deck[0].moveCooldowns["Arctic Execution"], undefined);
+});
+
+test("Crystal Clone skips exceptions and support, repeats once and recalculates after thaw", t => {
+  t.mock.method(Math, "random", () => 0.5);
+  let state = castIce(iceBattle(), 37);
+  state = castIce(state, 35);
+  state = castIce(state, 34);
+  assert.equal(state.player1Deck[0].crystalClone, true);
+  assert.equal(state.player2Deck[0].status, "freeze");
+  const result = castIce(state, 36);
+  const damage = power => calculateDamage(state.player1Deck[0], state.player2Deck[0],
+    { ...move, moveType: "special", power }, false, false, 93);
+  assert.equal(result.player2Deck[0].currentHP, 200 - damage(130) - damage(26));
+  assert.equal(result.player2Deck[1].currentHP, 200);
+  assert.equal(result.player1Deck[0].crystalClone, false);
+  assert.equal(result.player1Deck[0].moveCooldowns["Arctic Execution"], 1);
+  assert.equal(result.log.filter(e => e.type === "move").length, 2);
+});
+
+test("Frozen Heaven boosts ice damage and chips active enemies for exactly three ticks", t => {
+  t.mock.method(Math, "random", () => 0.5);
+  const start = iceBattle();
+  const base = 200 - castIce(start, 36).player2Deck[0].currentHP;
+  let state = castIce(start, 38);
+  assert.deepEqual(state.player2Deck.map(c => c.currentHP), [188,188,200,200]);
+  state = castIce(state, 36);
+  assert.equal(state.player2Deck[0].currentHP, 176 - Math.floor(base * 1.2));
+  state = processTurn(state, []).newState;
+  assert.equal(state.field.weather, undefined);
+  state = processTurn(state, []).newState;
+  assert.equal(state.player1Deck[0].currentHP, 200);
+  assert.equal(state.player2Deck[1].currentHP, 164);
+});
+
+test("field animations follow successful moves, overlap and expire on battle rounds", t => {
+  let roll = 0.5;
+  t.mock.method(Math, "random", () => roll);
+  const moves = getLocalCharacters().flatMap(c => c.movePool);
+  const voidMove = moves.find(m => m.id === 15);
+  const shrine = moves.find(m => m.id === 5);
+  const actor = fighter("Player 1");
+  actor.character.movePool = [voidMove, shrine];
+  const start = { round: 1, player1Deck: [actor], player2Deck: [fighter("Player 2")] };
+  const cast = (state, attack) => processTurn(JSON.parse(JSON.stringify(state)), [{
+    player: actor.player, deckid: actor.deckid, move: attack,
+    targets: [{ player: "Player 2", targetIndex: 0, deckid: "Player 2" }],
+  }]);
+  roll = .99;
+  const miss = cast(start, voidMove);
+  assert.equal(miss.log.some(e => e.fieldAnimation), false);
+  assert.deepEqual(miss.newState.fieldAnimations, []);
+  roll = .5;
+  const first = cast(start, { id: voidMove.id });
+  const voidEffect = { name: "infinite_void", until: 4 };
+  assert.deepEqual(first.log.find(e => e.type === "move").fieldAnimation, voidEffect);
+  const second = cast(first.newState, shrine);
+  assert.deepEqual(second.newState.fieldAnimations, [voidEffect, { name: "malevolent_shrine", until: 4 }]);
+  let state = processTurn(second.newState, []).newState;
+  assert.equal(state.fieldAnimations.length, 2);
+  state = processTurn(state, []).newState;
+  assert.deepEqual(state.fieldAnimations, []);
+
+  const reused = cast(start, { ...move, animation: "malevolent_shrine", duration: 1 });
+  assert.deepEqual(reused.log[0].fieldAnimation, { name: "malevolent_shrine", until: 1 });
+  assert.deepEqual(reused.newState.fieldAnimations, []);
+  const short = cast(first.newState, { ...move, animation: "malevolent_shrine", duration: 2 });
+  assert.deepEqual(processTurn(short.newState, []).newState.fieldAnimations, [voidEffect]);
+});
+
+test("Absorption drains half actual damage rounded up, with one target and no flat healing", t => {
+  let roll = 0.5;
+  t.mock.method(Math, "random", () => roll);
+  const state = iceBattle();
+  const actor = state.player1Deck[0];
+  actor.currentHP = actor.currentStats.hp = 100;
+  actor.crystalClone = true;
+  const target = state.player2Deck[0];
+  const attack = actor.character.movePool.find(m => m.id === 6);
+  assert.equal(attack.category, "EXCEPTION");
+  assert.equal(attack.healAmount, 0);
+  const cast = () => processTurn(state, [{
+    player: actor.player, deckid: actor.deckid, move: { id: 6 },
+    targets: state.player2Deck.slice(0, 2).map(({ deckid, player }, targetIndex) => ({ deckid, player, targetIndex })),
+  }]).newState;
+  const hit = cast();
+  const loss = 200 - hit.player2Deck[0].currentHP;
+  assert.ok(loss > 0);
+  assert.equal(hit.player1Deck[0].currentHP, 100 + Math.ceil(loss / 2));
+  assert.equal(hit.player1Deck[0].crystalClone, true);
+  assert.equal(hit.player2Deck[1].currentHP, 200);
+  assert.equal(hit.player1Deck[0].moveCooldowns.Absorption, 2);
+  target.substituteHP = 7;
+  const shield = cast();
+  assert.equal(shield.player1Deck[0].currentHP, 104);
+  assert.equal(shield.player2Deck[0].currentHP, 200);
+  target.substituteHP = 0;
+  for (const hp of [1, 8, 9]) {
+    target.currentHP = target.currentStats.hp = hp;
+    const ko = cast();
+    assert.equal(ko.player2Deck[0].currentHP, 0);
+    assert.equal(ko.player1Deck[0].currentStats.hp, 100 + Math.ceil(hp / 2));
+  }
+  actor.currentHP = actor.currentStats.hp = 199;
+  assert.equal(cast().player1Deck[0].currentHP, 200);
+  roll = .96;
+  const miss = cast();
+  assert.equal(miss.player1Deck[0].currentHP, 199);
+  assert.equal(miss.player1Deck[0].moveCooldowns.Absorption, undefined);
+});
+
+function heavyweightBattle() {
+  const actor = fighter("Player 1");
+  const { abilities, movePool } = getLocalCharacters().find(c => c.id === 9);
+  Object.assign(actor.character, { abilities, movePool });
+  return { ...iceBattle(), player1Deck: [actor] };
+}
+
+function actionBy(actor, attack, target, targetIndex = 0) {
+  return { deckid: actor.deckid, player: actor.player, move: attack,
+    targets: [{ player: target.player, deckid: target.deckid, targetIndex }] };
+}
+
+test("Boredom starts at -3, gains one per turn up to +2 and resets on reentry", () => {
+  let state = triggerBattleStartSwitchIns(heavyweightBattle()).newState;
+  assert.equal(state.player1Deck[0].statStages.attack, -3);
+  for (const stage of [-2,-1,0,1,2,2]) {
+    state = processTurn(state, []).newState;
+    assert.equal(state.player1Deck[0].statStages.attack, stage);
+  }
+  state.player1Deck.push(...["ally","bench"].map(deckid => ({ ...fighter("Player 1"), deckid })));
+  const swap = () => processTurn(state, [{ player: "Player 1", deckid: state.player1Deck[0].deckid,
+    actionType: "swap", swapTarget: { activeIndex: 0, benchIndex: 0 } }]).newState;
+  state = swap();
+  assert.equal(state.player1Deck[2].statStages.attack, 0);
+  state = swap();
+  assert.equal(state.player1Deck[0].statStages.attack, -2);
+});
+
+test("an ally faint can unlock Serious Punch before its action in the same round", t => {
+  t.mock.method(Math, "random", () => 0.5);
+  const state = heavyweightBattle();
+  const actor = state.player1Deck[0], enemy = state.player2Deck[0];
+  actor.statStages.attack = -1;
+  const ally = { ...fighter("Player 1",1), deckid: "partner" };
+  state.player1Deck.push(ally);
+  const attack = actionBy(actor, { id: 39 }, enemy);
+  const blocked = processTurn(state, [attack]).newState;
+  assert.equal(blocked.player2Deck[0].currentHP, 200);
+  assert.equal(blocked.player1Deck[0].moveCooldowns["Serious Punch"], undefined);
+  const result = processTurn(state, [attack, actionBy(enemy, { ...move, priority: 1 }, ally, 1)]).newState;
+  assert.equal(result.player1Deck[1].currentHP, 0);
+  assert.equal(result.player1Deck[0].moveCooldowns["Serious Punch"], 4);
+  assert.equal(result.player1Deck[0].statStages.attack, -2);
+  assert.equal(processTurn(result, []).newState.player1Deck[0].statStages.attack, -1);
+});
+
+test("Serious Punch bypasses positive Defense only and Death Punch drops both offenses", t => {
+  t.mock.method(Math, "random", () => 0.5);
+  const state = heavyweightBattle();
+  const actor = state.player1Deck[0], enemy = state.player2Deck[0];
+  const hit = stage => {
+    enemy.statStages.defense = stage;
+    return processTurn(state, [actionBy(actor, { id: 39 }, enemy)]).newState.player2Deck[0].currentHP;
+  };
+  assert.equal(hit(6), hit(0));
+  assert.ok(hit(-1) < hit(0));
+  const intimidated = processTurn(state, [actionBy(actor, { id: 42 }, enemy)]).newState.player2Deck[0];
+  assert.equal(intimidated.currentHP, 200);
+  assert.equal(intimidated.statStages.attack, -1);
+  assert.equal(intimidated.statStages.spAttack, -1);
+});
+
+test("Consecutive Normal Punches rolls independent hits through a broken substitute", t => {
+  let rolls = [];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.5);
+  const state = heavyweightBattle();
+  const actor = state.player1Deck[0], enemy = state.player2Deck[0];
+  enemy.substituteHP = 1;
+  for (const count of [2,3,4,5]) {
+    rolls = [.5,.5,(count-2)/4,.5,.5,.01,.5];
+    const result = processTurn(state, [actionBy(actor, { id: 40 }, enemy)]);
+    assert.equal(result.log.filter(e => strikeCue(e)).length, count);
+    assert.equal(result.newState.player2Deck[0].substituteHP, 0);
+    assert.ok(result.newState.player2Deck[0].currentHP < 200);
+    assert.equal(result.log.filter(e => e.type === "crit").length, 1);
+  }
+});
+
+test("Table Flip hits both opponents, switches one, triggers traps and cancels its queued move", t => {
+  t.mock.method(Math, "random", () => 0.1);
+  const state = heavyweightBattle();
+  state.field = { lotusUntil: { "Player 2": 3 } };
+  const actor = state.player1Deck[0], enemy = state.player2Deck[0];
+  actor.statStages.speed = 1;
+  const flip = actionBy(actor, { id: 41 }, enemy);
+  const result = processTurn(state, [flip, actionBy(enemy, move, actor)]).newState;
+  assert.deepEqual(result.player2Deck.map(c => c.deckid), ["c","b","a","d"]);
+  assert.equal(result.player2Deck[0].currentHP, 175);
+  assert.equal(result.player2Deck[0].statStages.speed, -1);
+  assert.ok(result.player2Deck[1].currentHP < 200 && result.player2Deck[2].currentHP < 200);
+  assert.equal(result.player1Deck[0].currentHP, 200);
+  state.player2Deck.length = 2;
+  assert.equal(processTurn(state, [flip]).log.some(e => e.type === "swap"), false);
+});

@@ -2,12 +2,13 @@
 
 import { Move, Character, type StatStages } from "@/app/types";
 import { useState } from "react";
-import { substituteFailure } from "@/lib/battleEngine/engine";
+import { needsNeutralAttack, cloneActive, substituteFailure } from "@/lib/battleEngine/engine";
 import { AiOutlineInfoCircle } from "react-icons/ai";
 import { RotateCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface BattleCardProps {
+  crystalClone?: boolean;
   substituteHP?: number;
   character: Character;
   currentHP: number;
@@ -33,6 +34,7 @@ export default function BattleCard({
   currentStats,
   statStages,
   moveCooldowns,
+  crystalClone,
   substituteHP,
   lockedMoveIds,
   selectedMoves: initialSelectedMoves,
@@ -186,7 +188,9 @@ export default function BattleCard({
                   const isSelected = selectedMove?.name === move.name;
                   const cooldownLeft = moveCooldowns?.[move.name] ?? 0;
                   const locked = lockedMoveIds?.includes(move.id);
-                  const reason = substituteFailure(move, currentHP, maxHP, substituteHP);
+                  const waiting = cloneActive(move, crystalClone);
+                  const lowAttack = needsNeutralAttack(move, statStages?.attack);
+                  const reason = lowAttack ? "Requires Attack stage 0 or higher." : waiting ? "A Crystal Clone is already waiting." : substituteFailure(move, currentHP, maxHP, substituteHP);
                   const unavailable = locked || cooldownLeft > 0 || !!reason;
                   const isDisabled = unavailable || (!!selectedMove && !isSelected);
 
@@ -214,7 +218,7 @@ export default function BattleCard({
                       <span className="flex items-center shrink-0 ml-1">
                         {unavailable && (
                           <span className="text-[9px] px-1 rounded bg-amber-500/25 text-amber-300 mr-1">
-                            {locked ? "Locked" : cooldownLeft > 0 ? `⏳${cooldownLeft}t` : substituteHP ? "Active" : "Low HP"}
+                            {locked ? "Locked" : cooldownLeft > 0 ? `⏳${cooldownLeft}t` : lowAttack ? "Needs ATK 0+" : waiting || substituteHP ? "Active" : "Low HP"}
                           </span>
                         )}
                         <Tooltip>

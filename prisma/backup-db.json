@@ -351,6 +351,112 @@
       },
       "createdAt": "2025-08-05T18:12:25.866Z",
       "updatedAt": "2025-08-05T18:12:25.866Z"
+    },
+    {
+      "id": 8,
+      "name": "Doma",
+      "title": "Upper Demon 2",
+      "universe": "Demon Slayer",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQyKafvolsTIAAaesLKzx-Lsx41HF1LfgS88NldmTzQVg&s=10",
+      "description": "fights primarily with cryokinesis (his Blood Demon Art), razor-sharp war fans (tessenjutsu), and top-tier demon physiology",
+      "stats": {
+        "hp": 120,
+        "attack": 80,
+        "defense": 90,
+        "spAttack": 140,
+        "spDefense": 130,
+        "speed": 100
+      },
+      "movePool": [
+        {
+          "id": 6,
+          "name": "Absorption"
+        },
+        {
+          "id": 34,
+          "name": "Freezing Fog"
+        },
+        {
+          "id": 35,
+          "name": "Frozen Lotuses"
+        },
+        {
+          "id": 36,
+          "name": "Arctic Execution"
+        },
+        {
+          "id": 37,
+          "name": "Crystal Clone"
+        },
+        {
+          "id": 38,
+          "name": "Frozen Heaven"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "regeneration",
+          "name": "Regeneration",
+          "description": "Regenerates 5% of max HP at the end of every turn."
+        }
+      ],
+      "theme": {
+        "glowColor": "rgba(134, 240, 255, 0.75)",
+        "borderColor": "#b0f8ff",
+        "primaryColor": "#80eaff",
+        "secondaryColor": "#8861db"
+      },
+      "createdAt": "2025-08-05T18:12:25.866Z",
+      "updatedAt": "2025-08-05T18:12:25.866Z"
+    },
+    {
+      "id": 9,
+      "name": "Saitama",
+      "title": "The Caped Baldy",
+      "universe": "One Punch Man",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQqW8sKxwzRD5gOvB6AVYmpXKW-rM5aWnQizCmcrHtZE2TdDHOfdWz3vDX5&s=10",
+      "description": "Saitama is the deadpan, bald-headed protagonist of One-Punch Man, a superhero so overwhelmingly strong he can defeat almost any enemy with a single hit—and mostly just feels bored by it.",
+      "stats": {
+        "hp": 110,
+        "attack": 170,
+        "defense": 120,
+        "spAttack": 40,
+        "spDefense": 100,
+        "speed": 120
+      },
+      "movePool": [
+        {
+          "id": 39,
+          "name": "Serious Punch"
+        },
+        {
+          "id": 40,
+          "name": "Consecutive Normal Punches"
+        },
+        {
+          "id": 41,
+          "name": "Serious Table Flip"
+        },
+        {
+          "id": 42,
+          "name": "Death Punch"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "boredom",
+          "name": "Boredom",
+          "description": "Start at -3 Attack on entry. Gain 1 Attack stage each turn until +2, and 1 extra stage when an active ally faints. Switching resets the buildup."
+        }
+      ],
+      "theme": {
+        "primaryColor": "#ffcb39",
+        "secondaryColor": "#b33020",
+        "borderColor": "#ffe595",
+        "glowColor": "rgba(255, 173, 35, 0.75)"
+      },
+      "createdAt": "2026-12-20T19:45:47.353Z",
+      "updatedAt": "2026-12-20T19:45:47.353Z"
     }
   ],
   "moves": [
@@ -387,7 +493,8 @@
       "description": "Strike two targets with a physical shockwave. Damage per target drops when you target both enemies. 60 power, 90% accuracy per target.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 2,
@@ -422,7 +529,8 @@
       "description": "Slash one target from a distance. This physical attack uses your Attack against their Defense. 70 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 3,
@@ -461,7 +569,8 @@
       "description": "Cut through one target using Special Attack against Special Defense. 70 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 4,
@@ -500,7 +609,8 @@
       "description": "Fire a powerful physical attack at one target without making contact. 120 power, 90% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 5,
@@ -519,7 +629,7 @@
       "durationeffects": [
         {
           "type": "hpeffect",
-          "amount": 10,
+          "amount": 15,
           "mode": "damage"
         }
       ],
@@ -534,7 +644,7 @@
       "contact": true,
       "exceptionHandler": null,
       "moveSound": "malevolent_shrine.mp3",
-      "animation": null,
+      "animation": "malevolent_shrine",
       "relatedCharacters": [
         {
           "characterid": 1,
@@ -545,27 +655,27 @@
           "name": "Sukuna"
         }
       ],
-      "description": "Mark two slots for 3 turns. At each turn's end, starting this turn, whoever occupies a marked slot loses 10% of their max HP. Switching won't clear it. 100% accuracy. 3-turn cooldown.",
+      "description": "Mark two slots for 3 turns. At each turn's end, starting this turn, whoever occupies a marked slot loses 15% of their max HP. Switching won't clear it. 100% accuracy. 3-turn cooldown.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 3
+      "cooldown": 3,
+      "statuseffects": []
     },
     {
       "id": 6,
       "name": "Absorption",
       "categories": [
-        "target"
+        "exception"
       ],
       "roles": [
-        "damage",
-        "selfheal"
+        "damage"
       ],
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
       "power": 50,
       "accuracy": 95,
-      "healamount": 25,
+      "healamount": 0,
       "targetTypes": [
         "single"
       ],
@@ -579,12 +689,18 @@
         {
           "characterid": 5,
           "name": "Muzan Kibutsuji"
+        },
+        {
+          "characterid": 8,
+          "name": "Doma"
         }
       ],
-      "description": "Hit one target with a physical attack. On a hit, restore up to 25 HP to the user, regardless of damage dealt. 50 power, 95% accuracy. 2-turn cooldown.",
+      "description": "Strike one target and recover half the HP actually lost by the target or its substitute, rounded up. 50 physical power, 95% accuracy. 2-turn cooldown.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 2
+      "cooldown": 2,
+      "statuseffects": [],
+      "category": "EXCEPTION"
     },
     {
       "id": 7,
@@ -623,7 +739,8 @@
       "description": "Send a shockwave at one target. Deals physical damage without making contact. 60 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 8,
@@ -658,7 +775,8 @@
       "description": "Strike two targets with a physical attack. Each takes less damage when you target both enemies. 70 power, 95% accuracy per target.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 9,
@@ -705,7 +823,8 @@
       "description": "Raise your Attack and Defense by 1 stage each until you switch out. 100% accuracy. 2-turn cooldown.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 2
+      "cooldown": 2,
+      "statuseffects": []
     },
     {
       "id": 10,
@@ -740,7 +859,8 @@
       "description": "Focus a special attack on one target. Uses your Special Attack against their Special Defense. 60 power, 100% accuracy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 11,
@@ -779,7 +899,8 @@
       "description": "Slash one target at close range. Deals special damage in a single hit. 70 power, 80% accuracy.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 12,
@@ -820,7 +941,8 @@
       "description": "Raise your Speed by 1 stage until you switch out, helping you act earlier in later turns. 90% accuracy.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 13,
@@ -858,7 +980,8 @@
       "description": "Whip one target for physical damage and lower their Defense by 1 stage, making later physical hits stronger. 80 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:47:36.665Z",
       "updatedAt": "2025-08-06T14:47:36.665Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 14,
@@ -893,7 +1016,8 @@
       "description": "Fire a special attack at two targets without making contact. Damage per target drops when you target both enemies. 60 power, 90% accuracy each.",
       "createdAt": "2025-08-06T14:14:53.766Z",
       "updatedAt": "2025-08-06T14:14:53.766Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 15,
@@ -936,7 +1060,7 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": "infinite_void.mp3",
-      "animation": null,
+      "animation": "infinite_void",
       "relatedCharacters": [
         {
           "characterid": 4,
@@ -946,7 +1070,8 @@
       "description": "Choose one or more fighters. On a hit, lower that fighter's Attack, Special Attack and Speed by 1 stage each until they switch out. 80% accuracy per target. 3-turn cooldown.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
-      "cooldown": 3
+      "cooldown": 3,
+      "statuseffects": []
     },
     {
       "id": 16,
@@ -976,7 +1101,8 @@
       "description": "Hit every other active fighter, including your ally, with a physical attack. 70 power, 90% accuracy per fighter.",
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 17,
@@ -1011,7 +1137,8 @@
       "description": "Blast one target for special damage. On a hit, there's a 30% chance to lower their Defense by 1 stage. 100 power, 80% accuracy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 18,
@@ -1057,7 +1184,8 @@
       "description": "Act before normal-priority moves and raise your Attack and Speed by 1 stage each until you switch out. 100% accuracy. 2-turn cooldown.",
       "createdAt": "2025-08-06T13:59:51.622Z",
       "updatedAt": "2025-08-06T13:59:51.622Z",
-      "cooldown": 2
+      "cooldown": 2,
+      "statuseffects": []
     },
     {
       "id": 19,
@@ -1092,7 +1220,8 @@
       "description": "Blast one target with a ranged special attack that avoids contact effects. 60 power, 100% accuracy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 20,
@@ -1127,7 +1256,8 @@
       "description": "Punch one target for heavy physical damage. This move makes contact. 90 power, 100% accuracy.",
       "createdAt": "2025-08-06T14:03:58.813Z",
       "updatedAt": "2025-08-06T14:03:58.813Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 21,
@@ -1163,7 +1293,8 @@
       "description": "Choose one fainted fighter from either team, on the field or bench. You have a 50% chance to revive them on their team with 30% of max HP. Retry after a miss. One success per battle.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 22,
@@ -1204,7 +1335,8 @@
         }
       ],
       "description": "Choose one or more fighters. On a hit, lower that fighter's Attack by 1 stage until they switch out. 95% accuracy per target. 1-turn cooldown.",
-      "cooldown": 1
+      "cooldown": 1,
+      "statuseffects": []
     },
     {
       "id": 23,
@@ -1245,7 +1377,8 @@
         }
       ],
       "description": "Raise your evasion by 1 stage until you switch out. At neutral stages, a move with 100 accuracy now has a 75% chance to hit you. 95% accuracy.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 24,
@@ -1279,7 +1412,8 @@
         }
       ],
       "description": "Rush one target with a dagger strike. Deals physical damage on contact. 80 power, 100% accuracy.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 25,
@@ -1313,7 +1447,8 @@
         }
       ],
       "description": "Slash two targets for special damage. Each takes less damage when you target both enemies. 70 power, 100% accuracy per target.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 26,
@@ -1354,7 +1489,8 @@
         }
       ],
       "description": "Create shadow clones to raise your Evasion by 1 stage until you switch out. 95% accuracy.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 27,
@@ -1388,7 +1524,8 @@
         }
       ],
       "description": "Hit one target with a spinning ball of chakra. Deals special damage without making contact. 90 power, 100% accuracy.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 28,
@@ -1403,7 +1540,7 @@
       "affectedStats": [],
       "affectedStats2": [
         {
-          "stat":"spAttack",
+          "stat": "spAttack",
           "stage": 2
         }
       ],
@@ -1427,7 +1564,8 @@
         }
       ],
       "description": "Raise your Special Attack by 2 stages until you switch out. This makes Rasengan hit harder. 100% accuracy. 2-turn cooldown.",
-      "cooldown": 2
+      "cooldown": 2,
+      "statuseffects": []
     },
     {
       "id": 29,
@@ -1445,7 +1583,9 @@
       "power": 0,
       "accuracy": 100,
       "healamount": 0,
-      "targetTypes": ["self"],
+      "targetTypes": [
+        "self"
+      ],
       "duration": 1,
       "moveType": "special",
       "contact": false,
@@ -1459,7 +1599,8 @@
         }
       ],
       "description": "Spend 25% of max HP, rounded down, to create a decoy with that much HP. It blocks direct hits and targeted debuffs until it breaks or you switch out. You need more HP than the cost. 5-turn cooldown.",
-      "cooldown": 5
+      "cooldown": 5,
+      "statuseffects": []
     },
     {
       "id": 30,
@@ -1493,7 +1634,8 @@
         }
       ],
       "description": "Stretch your arm to punch one target. Deals physical damage and makes contact. 80 power, 100% accuracy.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 31,
@@ -1527,7 +1669,8 @@
         }
       ],
       "description": "Strike two targets with a two-handed physical attack. Damage per target drops when you target both enemies. 70 power, 100% accuracy per target.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 32,
@@ -1561,7 +1704,8 @@
         }
       ],
       "description": "Slam one target with a giant fist. This physical contact attack hits harder than Gum-Gum Pistol but can miss more often. 110 power, 80% accuracy.",
-      "cooldown": 0
+      "cooldown": 0,
+      "statuseffects": []
     },
     {
       "id": 33,
@@ -1576,7 +1720,7 @@
       "affectedStats": [],
       "affectedStats2": [
         {
-          "stat":"defense",
+          "stat": "defense",
           "stage": 2
         }
       ],
@@ -1600,7 +1744,367 @@
         }
       ],
       "description": "Raise your Defense by 2 stages until you switch out, reducing damage from physical attacks. 100% accuracy. 2-turn cooldown.",
+      "cooldown": 2,
+      "statuseffects": []
+    },
+    {
+      "id": 34,
+      "name": "Freezing Fog",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "support"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 80,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 8,
+          "name": "Doma"
+        }
+      ],
+      "description": "Freeze one target on hit. Frozen fighters cannot act unless they thaw (20% chance before each move). Cannot replace another status. 80% accuracy. 2-turn cooldown.",
+      "cooldown": 2,
+      "statuseffects": [
+        {
+          "effectname": "freeze",
+          "accuracy": 100
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "name": "Frozen Lotuses",
+      "categories": [
+        "exception"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "duration": 4,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 8,
+          "name": "Doma"
+        }
+      ],
+      "description": "Plant lotuses on the opposing side for the next 4 turns. Each incoming fighter, including forced replacements, loses 1/8 max HP and drops 1 Speed stage. Recasting refreshes the trap.",
+      "cooldown": 4,
+      "statuseffects": [],
+      "category": "EXCEPTION",
+      "target": "SELF",
+      "element": "ice"
+    },
+    {
+      "id": 36,
+      "name": "Arctic Execution",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 65,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 8,
+          "name": "Doma"
+        }
+      ],
+      "description": "Strike one enemy with 65 special power, doubled to 130 against a frozen fighter. Dealing direct damage thaws them. A substitute shields the fighter from thawing.",
+      "cooldown": 1,
+      "statuseffects": [],
+      "category": "DAMAGE",
+      "target": "SINGLE",
+      "element": "ice"
+    },
+    {
+      "id": 37,
+      "name": "Crystal Clone",
+      "categories": [
+        "exception"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "duration": 1,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 8,
+          "name": "Doma"
+        }
+      ],
+      "description": "Summon a clone that repeats your next damaging move at 40% power against the same targets, with its own accuracy roll. It ignores exception moves and vanishes after attacking or switching out.",
+      "cooldown": 4,
+      "statuseffects": [],
+      "category": "EXCEPTION",
+      "target": "SELF",
+      "element": "ice"
+    },
+    {
+      "id": 38,
+      "name": "Frozen Heaven",
+      "categories": [
+        "exception"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "duration": 3,
+      "moveType": "special",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 8,
+          "name": "Doma"
+        }
+      ],
+      "description": "Summon a Blizzard for 3 turns, including this turn. Each active enemy loses 1/16 max HP at turn end. Your own ice moves gain 20% damage. Replaces existing weather.",
+      "cooldown": 4,
+      "statuseffects": [],
+      "category": "EXCEPTION",
+      "target": "SELF",
+      "element": "ice"
+    },
+    {
+      "id": 39,
+      "name": "Serious Punch",
+      "categories": [
+        "target"
+      ],
+      "category": "DAMAGE",
+      "roles": [
+        "damage",
+        "selfsupport"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat": "attack",
+          "stage": -3
+        }
+      ],
+      "selfeffects": [],
+      "power": 200,
+      "accuracy": 90,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "target": "SINGLE",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 9,
+          "name": "Heavyweight"
+        }
+      ],
+      "description": "Requires neutral or higher Attack. Ignore positive Defense stages and strike one target. On hit, lose 3 Attack stages. 200 power, 90% accuracy. 4-turn cooldown.",
+      "cooldown": 4
+    },
+    {
+      "id": 40,
+      "name": "Consecutive Normal Punches",
+      "categories": [
+        "target"
+      ],
+      "category": "DAMAGE",
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 25,
+      "accuracy": 95,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "target": "SINGLE",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 9,
+          "name": "Heavyweight"
+        }
+      ],
+      "description": "Hit one target 2 to 5 times for 25 power each. Each hit rolls damage separately. Remaining punches continue after breaking a substitute. 95% accuracy. 1-turn cooldown.",
+      "cooldown": 1
+    },
+    {
+      "id": 41,
+      "name": "Serious Table Flip",
+      "categories": [
+        "target"
+      ],
+      "category": "DAMAGE",
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 90,
+      "accuracy": 90,
+      "healamount": 0,
+      "targetTypes": [
+        "double"
+      ],
+      "target": "DOUBLE",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 9,
+          "name": "Heavyweight"
+        }
+      ],
+      "description": "Hit both enemies. Force one surviving enemy hit directly to switch with a random healthy reserve if available. 90 power, 90% accuracy. 2-turn cooldown.",
       "cooldown": 2
+    },
+    {
+      "id": 42,
+      "name": "Death Punch",
+      "categories": [
+        "target"
+      ],
+      "category": "STATUS",
+      "roles": [
+        "support"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [
+        {
+          "stat": "attack",
+          "stage": -1
+        },
+        {
+          "stat": "spAttack",
+          "stage": -1
+        }
+      ],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 100,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "target": "SINGLE",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 9,
+          "name": "Heavyweight"
+        }
+      ],
+      "description": "Intimidate one target without dealing damage. Lower its Attack and Special Attack by 1 stage each. 100% accuracy. 3-turn cooldown.",
+      "cooldown": 3
     }
   ]
 }

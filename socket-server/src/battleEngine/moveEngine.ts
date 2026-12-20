@@ -1,8 +1,24 @@
-import type { BattleCard, BattleLogEntry, Move, SelectedMove } from "../types";
+import type { BattleField, BattleCard, BattleLogEntry, Move, SelectedMove } from "../types";
 import { createDefaultStatStages, recalcCurrentStats } from "./statStages";
 
+const ABSORPTION = 6;
 const SHADOW_EXTRACTION = 21;
 const SUBSTITUTE = 29;
+const FROZEN_LOTUSES = 35;
+export const ARCTIC_EXECUTION = 36;
+const CRYSTAL_CLONE = 37;
+const FROZEN_HEAVEN = 38;
+export const SERIOUS_PUNCH = 39;
+export const CONSECUTIVE_PUNCHES = 40;
+export const TABLE_FLIP = 41;
+
+export function needsNeutralAttack(move: Move, attack = 0) {
+  return move.id === SERIOUS_PUNCH && attack < 0;
+}
+
+export function cloneActive(move: Move, active?: boolean) {
+  return move.id === CRYSTAL_CLONE && !!active;
+}
 
 export function substituteFailure(move: Move, hp: number, maxHP: number, substituteHP = 0) {
   if (move.id !== SUBSTITUTE) return;
@@ -24,7 +40,7 @@ export function targetsFaintedFighter(move: Move) {
 
 type Teams = Record<BattleCard["player"], BattleCard[]>;
 
-type Handler = (actor: BattleCard, teams: Teams, targets: SelectedMove["targets"], move: Move) => BattleLogEntry;
+type Handler = (actor: BattleCard, teams: Teams, targets: SelectedMove["targets"], move: Move, field: BattleField, round: number) => BattleLogEntry;
 
 const shadowExtraction: Handler = (actor, teams, targets, move) => {
   const ref = targets?.length === 1 ? targets[0] : undefined;
@@ -39,6 +55,7 @@ const shadowExtraction: Handler = (actor, teams, targets, move) => {
   }
   actor.lockedMoveIds = [...(actor.lockedMoveIds ?? []), SHADOW_EXTRACTION];
   target.currentHP = Math.max(1, Math.floor(target.maxHP * 30 / 100));
+  target.crystalClone = false;
   target.status = null;
   target.substituteHP = 0;
   target.sleepTurns = 0;
@@ -50,6 +67,7 @@ const shadowExtraction: Handler = (actor, teams, targets, move) => {
   return {
     type: "effect", sound: "stat_up", targetDeckids: [target.deckid],
     message: target.character.name + " revived with " + target.currentHP + " HP!",
+    statusUpdate: { deckid: target.deckid, status: null },
     hpUpdates: [{ deckid: target.deckid, currentHP: target.currentHP }],
   };
 };
@@ -69,16 +87,57 @@ const substitute: Handler = (actor, _teams, _targets, move) => {
   };
 };
 
-const handlers = new Map<number, Handler>([[SHADOW_EXTRACTION, shadowExtraction], [SUBSTITUTE, substitute]]);
+const frozenLotuses: Handler = (actor, _teams, _targets, move, field, round) => {
+  const enemy = actor.player === "Player 1" ? "Player 2" : "Player 1";
+  // Swaps already resolved this round, so count four upcoming switch windows.
+  field.lotusUntil[enemy] = round + (move.duration ?? 4);
+  return { type: "effect", sound: "status", message: "Frozen Lotuses covered the opposing side!" };
+};
 
-export function executeException(actor: BattleCard, teams: Teams, selection: SelectedMove): BattleLogEntry {
+const crystalClone: Handler = actor => {
+  if (actor.crystalClone) return { type: "miss", message: "A Crystal Clone is already waiting!" };
+  actor.crystalClone = true;
+  return { type: "effect", actorDeckid: actor.deckid, sound: "stat_up",
+    message: actor.character.name + " summoned a Crystal Clone!" };
+};
+
+const frozenHeaven: Handler = (actor, _teams, _targets, move, field, round) => {
+  field.weather = { kind: "blizzard", owner: actor.player, caster: actor.deckid,
+    until: round + (move.duration ?? 3) - 1 };
+  return { type: "effect", sound: "status", message: actor.character.name + " summoned a Blizzard!" };
+};
+
+const handlers = new Map<number, Handler>([
+  [SHADOW_EXTRACTION, shadowExtraction], [SUBSTITUTE, substitute],
+  [FROZEN_LOTUSES, frozenLotuses], [CRYSTAL_CLONE, crystalClone], [FROZEN_HEAVEN, frozenHeaven],
+]);
+
+// Damaging exceptions share normal accuracy, contact, substitute and KO processing.
+export function damageException(move: Move) {
+  if (isException(move) && move.id === ABSORPTION) return absorbDamage;
+}
+
+function absorbDamage(actor: BattleCard, damageDealt: number, log: BattleLogEntry[]) {
+  const healed = Math.min(actor.maxHP - actor.currentHP, Math.ceil(damageDealt / 2));
+  if (healed <= 0 || actor.currentHP <= 0) return;
+  actor.currentHP += healed;
+  actor.currentStats.hp = actor.currentHP;
+  log.push({
+    type: "effect", actorDeckid: actor.deckid, sound: "stat_up", delay: 1050,
+    message: actor.character.name + " drained " + healed + " HP!",
+    hpUpdates: [{ deckid: actor.deckid, currentHP: actor.currentHP }],
+  });
+}
+
+export function canUseException(actor: BattleCard, move: Move) {
+  const equipped = actor.character.selectedMoves;
+  return actor.character.movePool?.some(m => m.id === move.id) &&
+    (!equipped?.length || equipped.some(m => m.id === move.id));
+}
+
+export function executeException(actor: BattleCard, teams: Teams, selection: SelectedMove, field: BattleField, round: number): BattleLogEntry {
   const id = selection.move.id;
   const handler = typeof id === "number" && handlers.get(id);
   if (!handler) return { type: "miss", message: "This special move has no handler." };
-  const pool = actor.character.movePool ?? [];
-  const equipped = actor.character.selectedMoves;
-  if (!pool.some(m => m.id === id) || (equipped?.length && !equipped.some(m => m.id === id))) {
-    return { type: "miss", message: "This fighter cannot use that move." };
-  }
-  return handler(actor, teams, selection.targets, selection.move);
+  return handler(actor, teams, selection.targets, selection.move, field, round);
 }

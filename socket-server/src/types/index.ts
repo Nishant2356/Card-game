@@ -22,9 +22,9 @@ export type StatStages = Record<StatName, number>;
 /** Primary status conditions — only one can be active at a time. */
 export type StatusCondition =
   | "burn"       // lose 1/8 max HP per turn, physical ATK halved
-  | "paralysis"  // 25% chance to skip move, SPD halved
+  | "paralysis"  // 25% chance to skip move, Speed quartered
   | "poison"     // lose 1/8 max HP per turn
-  | "sleep"      // unable to move; cured after 1-3 turns
+  | "sleep"      // unable to move; cured after 1-4 turns
   | "freeze"     // unable to move; thaw chance each turn
   | "flinch"     // skip this turn's move (cleared next turn)
   | null;
@@ -36,6 +36,7 @@ export type StatusCondition =
 export type MoveElement =
   | "normal"
   | "fire"
+  | "ice"
   | "water"
   | "lightning"
   | "dark"
@@ -90,6 +91,8 @@ export type ActiveDurationEffect = {
  *   effects: [{ type: "STAT_CHANGE", chance: 20, target: "TARGET",
  *               statChanges: [{ stat: "defense", stages: -1 }] }]
  */
+export type StatusEffect = { effectname: Exclude<StatusCondition, "flinch" | null>; accuracy: number };
+
 export type MoveEffect = {
   type: EffectType;
   chance: number;           // 0–100 (like secondaryEffectChance in Pokémon)
@@ -145,6 +148,7 @@ export type Move = {
   priority: number;                 // move order bracket: -3 to +3 (default 0)
   target: MoveTarget;               // targeting mode
   contact: boolean;                 // true → triggers contact-based abilities (Static, etc.)
+  statuseffects?: StatusEffect[];
   effects: MoveEffect[];            // ALL secondary effects (each rolled independently)
   healAmount: number;               // flat HP restored (for pure healing moves)
   duration: number;                 // how many turns a persistent effect lasts
@@ -198,6 +202,7 @@ export type AbilityHookType =
   | "ON_CONTACT"        // Static, Flame Body, Rough Skin, Poison Point
   | "ON_DAMAGE_TAKEN"   // Color Change, Justified, Anger Point
   | "ON_TURN_END"       // Speed Boost, Shed Skin, Rain Dish
+  | "ON_ALLY_FAINT"
   | "ON_FAINT";         // Moxie, Soul Heart
 
 /**
@@ -271,6 +276,7 @@ export type Character = {
  * it holds the character reference PLUS all mutable battle state.
  */
 export type BattleCard = {
+  crystalClone?: boolean;
   gearChangeCount?: number;
   substituteHP?: number;
   copiedAbility?: AbilityDefinition;
@@ -310,6 +316,9 @@ export type BattleCard = {
  * Will be migrated in Step 9 (UI replay refactor).
  */
 export type Deck = {
+  statStages?: Partial<StatStages>;
+  status?: StatusCondition;
+  crystalClone?: boolean;
   gearChangeCount?: number;
   substituteHP?: number;
   copiedAbility?: AbilityDefinition;
@@ -399,7 +408,11 @@ export type BattleLogSound =
   | "status"
   | "ability";
 
+export type FieldAnimation = { name: string; until: number };
+
 export type BattleLogEntry = {
+  fieldAnimation?: FieldAnimation;
+  statusUpdate?: { deckid: string; status: StatusCondition };
   substituteUpdate?: { deckid: string; hp: number };
   type: "move" | "effect" | "ability" | "faint" | "miss" | "swap" | "crit" | "status";
   message: string;
@@ -427,7 +440,15 @@ export type GamePhase =
 // GAME STATE (source of truth)
 // ---------------------------------------------------------------------------
 
+export type BattleField = {
+  // Inclusive round numbers. Replacement phases do not advance the clock.
+  lotusUntil: Partial<Record<PlayerType, number>>;
+  weather?: { kind: "blizzard"; owner: PlayerType; caster: string; until: number };
+};
+
 export type GameState = {
+  fieldAnimations?: FieldAnimation[];
+  field?: BattleField;
   // Decks (Deck[] kept for compat; will migrate to BattleCard[] in Step 9)
   player1Deck: Deck[];
   player2Deck: Deck[];

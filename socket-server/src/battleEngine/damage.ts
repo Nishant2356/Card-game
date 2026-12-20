@@ -5,6 +5,7 @@
 
 import { BattleCard, Move } from "../types";
 import { hasCardAbility } from "./abilities";
+import { SERIOUS_PUNCH } from "./moveEngine";
 import { BATTLE_LEVEL, getStatValue } from "./statStages";
 
 export type DamageCalculationResult = {
@@ -46,7 +47,7 @@ export function calculateDamage(
   const attackStage = special ? attacker.statStages.spAttack ?? 0 : attacker.statStages.attack;
   const defenseStage = special ? defender.statStages.spDefense ?? 0 : defender.statStages.defense;
   const atk = getStatValue(attackBase, isCritical ? Math.max(0, attackStage) : attackStage);
-  const def = getStatValue(defenseBase, isCritical ? Math.min(0, defenseStage) : defenseStage);
+  const def = getStatValue(defenseBase, (isCritical || move.id === SERIOUS_PUNCH) ? Math.min(0, defenseStage) : defenseStage);
 
   // Emerald applies burn and spread penalties before the flat bonus and critical.
   const factor = Math.floor(2 * BATTLE_LEVEL / 5) + 2;

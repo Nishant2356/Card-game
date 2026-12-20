@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600">
+  <defs>
+    <radialGradient id="gold" cy=".38" r=".65"><stop stop-color="#ffc94a"/><stop offset=".6" stop-color="#9b340c"/><stop offset="1" stop-color="#201017"/></radialGradient>
+    <pattern id="bars" width="19" height="18" patternTransform="rotate(33)" patternUnits="userSpaceOnUse"><rect width="6" height="18" fill="#160714" opacity=".16"/></pattern>
+  </defs>
+  <path fill="url(#gold)" d="M0 0H400V600H0z"/><path fill="url(#bars)" d="M0 0H400V600H0z"/>
+  <g fill="#210f13" stroke="#ffdb74" stroke-width="6" transform="translate(200 228) rotate(-12)">
+    <path d="M-110 0v-69q0-36 32-36h10q4-26 42-18 14-30 53-5 38-6 46 26 36 0 36 33V5L69 65v70H-67V76Z"/>
+    <path d="M-110 0v-32h98q26 0 14 38h-49l54 32M-69-105v49M-26-123v67M27-128v97M73-102v68M-67 79H69M-67 102H69" fill="none"/>
+  </g>
+</svg>

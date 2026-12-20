@@ -117,6 +117,12 @@ export function abilityBattleEffects(ctx: AbilityHookContext): AbilityEffectResu
         handleOnTurnEnd(ctx.card, abilityId, result, ctx.round);
         break;
 
+      case "ON_ALLY_FAINT":
+        if (abilityId === "boredom" && ctx.card.statStages.attack < MAX_STAGE) {
+          boredomChange(ctx.card, 1, result);
+        }
+        break;
+
       case "ON_FAINT":
         handleOnFaint(ctx.card, abilityId, result);
         break;
@@ -133,6 +139,16 @@ export function abilityBattleEffects(ctx: AbilityHookContext): AbilityEffectResu
 // HOOK HANDLERS
 // ---------------------------------------------------------------------------
 
+function boredomChange(card: BattleCard, stages: number, result: AbilityEffectResult) {
+  if (!stages) return;
+  result.triggered = true;
+  result.statStageChanges.push({ deckid: card.deckid, stat: "attack", stages });
+  result.logEntries.push({
+    type: "ability", actorDeckid: card.deckid, sound: stages > 0 ? "stat_up" : "stat_down",
+    message: card.character.name + "'s Boredom set Attack to " + (card.statStages.attack + stages) + "!",
+  });
+}
+
 function handleOnSwitchIn(
   card: BattleCard,
   abilityId: string,
@@ -140,6 +156,9 @@ function handleOnSwitchIn(
   result: AbilityEffectResult
 ) {
   switch (abilityId) {
+    case "boredom":
+      boredomChange(card, -3 - card.statStages.attack, result);
+      break;
     case "shadow_swap": {
       // Pick the fighter first so a fighter with two abilities doesn't get twice the odds.
       const eligible = allActiveCards
@@ -407,6 +426,9 @@ function handleOnTurnEnd(
   round?: number
 ) {
   switch (abilityId) {
+    case "boredom":
+      if (card.statStages.attack < 2) boredomChange(card, 1, result);
+      break;
     case "gear_change": {
       const count = card.gearChangeCount ?? 0;
       if (!round || round % 3 !== 0 || count >= 5) break;
@@ -578,6 +600,8 @@ export function applyAbilityResult(
     const card = allDecks.find((c) => c.deckid === statusChange.deckid);
     if (!card) continue;
     card.status = statusChange.status;
+    if (!card.status) card.sleepTurns = 0;
+    if (logs.length) logs[logs.length - 1].statusUpdate = statusChange;
     card.currentStats = recalcCurrentStats(card);
   }
 

@@ -1,6 +1,7 @@
 
 "use client";
 
+import { DomainField, activeDomain, domainFor } from "@/components/DomainField";
 import { Menu, Shield, Swords } from "lucide-react";
 import { TargetDetails, SelectedMove, Deck, GameState, BattleLogEntry } from "../types";
 import { useState, useEffect, useRef } from "react";
@@ -19,6 +20,24 @@ import { useSocketContext } from "@/context/SocketContext";
 
 import ReplacementModal from "@/components/modals/ReplacementModal";
 import { processTurn, replaceFainted, replacementSlots, targetsFaintedFighter, triggerBattleStartSwitchIns } from "@/lib/battleEngine/engine";
+
+const statusColors = {
+  burn: "bg-orange-950 text-orange-200",
+  freeze: "bg-cyan-950 text-cyan-100",
+  paralysis: "bg-yellow-950 text-yellow-200",
+  poison: "bg-purple-950 text-purple-200",
+  sleep: "bg-indigo-950 text-indigo-200",
+  flinch: "bg-slate-950 text-slate-200",
+};
+
+function StatusBadge({ card }: { card: Deck }) {
+  if (!card.status || card.currentStats.hp <= 0) return null;
+  return (
+    <span className={`absolute left-2 z-10 pointer-events-none rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-md ${card.substituteHP ? "top-14" : "top-6"} ${statusColors[card.status]}`}>
+      {card.status}
+    </span>
+  );
+}
 
 function SubstituteBadge({ card }: { card: Deck }) {
   if (!card.substituteHP || card.currentStats.hp <= 0) return null;
@@ -48,6 +67,8 @@ export default function BattlePage() {
   const cancelStrike = useRef<ReturnType<typeof queueStrike>>(undefined);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [domain, setDomain] = useState<ReturnType<typeof activeDomain>>();
+  const [field, setField] = useState<GameState["field"]>();
   const [player1Deck, setPlayer1Deck] = useState<Deck[]>([]);
   const [player2Deck, setPlayer2Deck] = useState<Deck[]>([]);
   const [replacing, setReplacing] = useState(false);
@@ -390,21 +411,25 @@ export default function BattlePage() {
     setSelectedActiveIndexForSwap(null);
   };
 
-  const applyFrame = (entry: BattleLogEntry) => {
+  const applyFrame = (entry: BattleLogEntry, elapsed = 0) => {
+    const effect = domainFor(entry.fieldAnimation?.name);
+    if (effect) setDomain({ effect, started: performance.now() - elapsed });
     if (entry.deckUpdates) {
       setPlayer1Deck(entry.deckUpdates.player1Deck);
       setPlayer2Deck(entry.deckUpdates.player2Deck);
     }
-    const { hpUpdates, substituteUpdate } = entry;
-    if (!hpUpdates?.length && !substituteUpdate) return;
+    const { hpUpdates, substituteUpdate, statusUpdate } = entry;
+    if (!hpUpdates?.length && !substituteUpdate && !statusUpdate) return;
     const patchDeck = (deck: Deck[]) =>
       deck.map((card) => {
         const update = hpUpdates?.find((u) => u.deckid === card.deckid);
         const shield = substituteUpdate?.deckid === card.deckid ? substituteUpdate.hp : undefined;
-        if (!update && shield === undefined) return card;
+        const status = statusUpdate?.deckid === card.deckid ? statusUpdate.status : card.status;
+        if (!update && shield === undefined && status === card.status) return card;
         const hp = update?.currentHP ?? card.currentStats.hp;
         return {
           ...card,
+          status,
           substituteHP: hp > 0 ? shield ?? card.substituteHP : 0,
           currentHP: hp,
           currentStats: { ...card.currentStats, hp },
@@ -426,6 +451,8 @@ export default function BattlePage() {
     setPlayer1Deck(state.player1Deck);
     setPlayer2Deck(state.player2Deck);
     setRound(state.round);
+    setField(state.field);
+    setDomain(activeDomain(state.fieldAnimations));
     setReplacing(state.phase === "REPLACING");
     setProcessingMoves(false);
     setGlowingCards({ moveMaker: null, targets: [] });
@@ -521,6 +548,8 @@ export default function BattlePage() {
       setPlayer1Deck(state.player1Deck);
       setPlayer2Deck(state.player2Deck);
       setRound(state.round);
+      setField(state.field);
+      setDomain(activeDomain(state.fieldAnimations));
     };
 
     let names: Record<string, string> = {};
@@ -584,8 +613,8 @@ export default function BattlePage() {
         if (time >= playback.endsAt) { finish(); return; }
         while (index < playback.log.length && due <= time) {
           const entry = playback.log[index++];
+          applyFrame(entry, time - due);
           due += entry.delay ?? 1100;
-          applyFrame(entry);
           if (due > time) {
             setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
             playBattleSfx(entry, false);
@@ -661,12 +690,19 @@ export default function BattlePage() {
             <div className="flex items-center justify-between mb-4">
               <div className="truncate text-white font-bold text-lg">{playerData?.[bottomPlayer] || "You"} <span className="text-red-300">vs</span> {solo ? "Arena Bot" : playerData?.[topPlayer] || "Opponent"}</div>
               <div className="flex items-center gap-3">
-                <div className="text-xs text-white/60">Active Fighters</div>
+                {field?.weather || field?.lotusUntil[topPlayer] || field?.lotusUntil[bottomPlayer] ? (
+                  <div className="text-right text-[10px] font-bold text-cyan-200 leading-tight">
+                    {field.weather && <div>Blizzard &middot; {field.weather.owner === bottomPlayer ? "Yours" : "Rival"} &middot; {field.weather.until - round + 1}T</div>}
+                    {[topPlayer, bottomPlayer].map(side => field.lotusUntil[side] &&
+                      <div key={side}>Lotuses &middot; {side === bottomPlayer ? "Your side" : "Rival side"} &middot; {field.lotusUntil[side]! - round + 1}T</div>)}
+                  </div>
+                ) : <div className="text-xs text-white/60">Active Fighters</div>}
                 <div className="text-sm text-white/80 px-3 py-1 rounded bg-black/30">{battlefieldCards.filter(c => c.currentStats.hp > 0).length}</div>
               </div>
             </div>
 
-            <div className="duel-field">
+            <div className="duel-field" data-domain={domain?.effect}>
+              {domain && <DomainField {...domain} />}
               <div className="battle-formation">
                 <canvas ref={shardCanvas} className="battle-shards" aria-hidden="true" />
                 {/* Opponent active (Player2) */}
@@ -678,6 +714,10 @@ export default function BattlePage() {
                       <div className="battle-slot" data-fighter={card.deckid}
                         data-light={card.character.theme?.primaryColor} data-dark={card.character.theme?.secondaryColor}
                         data-edge={card.character.theme?.borderColor} data-glow={card.character.theme?.glowColor}>
+                        {card.crystalClone && card.currentStats.hp > 0 && (
+                          <span className="pointer-events-none absolute top-14 right-2 z-10 rounded border border-cyan-200 bg-cyan-950 px-1 text-[10px] font-bold text-cyan-100">CLONE</span>
+                        )}
+                        <StatusBadge card={card} />
                         <SubstituteBadge card={card} />
                         <OpponentCard
                           character={card.character}
@@ -703,8 +743,13 @@ export default function BattlePage() {
                       <div className="battle-slot" data-fighter={card.deckid}
                         data-light={card.character.theme?.primaryColor} data-dark={card.character.theme?.secondaryColor}
                         data-edge={card.character.theme?.borderColor} data-glow={card.character.theme?.glowColor}>
+                        {card.crystalClone && card.currentStats.hp > 0 && (
+                          <span className="pointer-events-none absolute top-14 right-2 z-10 rounded border border-cyan-200 bg-cyan-950 px-1 text-[10px] font-bold text-cyan-100">CLONE</span>
+                        )}
+                        <StatusBadge card={card} />
                         <SubstituteBadge card={card} />
                         <BattleCard
+                          crystalClone={card.crystalClone}
                           substituteHP={card.substituteHP}
                           character={card.copiedAbility ? { ...card.character, abilities: [card.copiedAbility] } : card.character}
                           currentHP={card.currentStats.hp}

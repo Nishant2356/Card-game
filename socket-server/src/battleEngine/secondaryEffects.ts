@@ -25,7 +25,8 @@ export function processSecondaryEffect(
   attacker: BattleCard,
   target: BattleCard,
   damageDealt: number = 0,
-  partyMember?: BattleCard | null
+  partyMember?: BattleCard | null,
+  primary = false
 ): BattleLogEntry[] {
   const logs: BattleLogEntry[] = [];
   const recipient =
@@ -40,12 +41,12 @@ export function processSecondaryEffect(
   if (!recipient || (!dependsOnDamage && recipient.currentHP <= 0)) return logs;
 
   // Shield Dust blocks secondary effects targeting the defender
-  if (effect.target === "TARGET" && hasCardAbility(target, "shield_dust")) {
+  if (!primary && effect.target === "TARGET" && hasCardAbility(target, "shield_dust")) {
     return logs;
   }
 
   let chance = effect.chance;
-  if (hasCardAbility(attacker, "serene_grace")) {
+  if (!primary && hasCardAbility(attacker, "serene_grace")) {
     chance = Math.min(100, chance * 2);
   }
 
@@ -59,11 +60,12 @@ export function processSecondaryEffect(
     if (recipient.status === null) {
       recipient.status = mappedStatus;
       if (mappedStatus === "sleep") {
-        recipient.sleepTurns = 1 + Math.floor(Math.random() * 3); // 1-3 turns
+        recipient.sleepTurns = 1 + Math.floor(Math.random() * 4); // 1-4 missed actions
       }
       recipient.currentStats = recalcCurrentStats(recipient);
       logs.push({
         type: "status",
+        statusUpdate: { deckid: recipient.deckid, status: mappedStatus },
         message: `${recipient.character.name} was afflicted with ${mappedStatus}!`,
         targetDeckids: [recipient.deckid],
         delay: 1100,

@@ -6,6 +6,12 @@
 import { AbilityDefinition } from "@/app/types";
 
 export const ABILITIES = {
+  boredom: {
+    id: "boredom",
+    name: "Boredom",
+    description: "Start at -3 Attack on entry. Gain 1 Attack stage each turn until +2, and 1 extra stage when an active ally faints. Switching resets the buildup.",
+    hooks: ["ON_SWITCH_IN", "ON_TURN_END", "ON_ALLY_FAINT"],
+  },
   shadow_swap: {
     id: "shadow_swap",
     name: "Shadow Swap",

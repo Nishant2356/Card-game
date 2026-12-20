@@ -1,3 +1,4 @@
+import { parseStatusEffects } from "@/socket-server/src/battleEngine/statusEffects";
 import { NextResponse } from "next/server";
 import { nextId, readBackupDb, writeBackupDb } from "@/lib/localDb";
 
@@ -24,7 +25,13 @@ export async function POST(req: Request) {
     const category = String(body.category || "DAMAGE").toUpperCase();
     const moveEffects = Array.isArray(body.moveEffects) ? body.moveEffects : [];
 
+    const statuseffects = parseStatusEffects(body.statuseffects);
+    if (!statuseffects) {
+      return NextResponse.json({ error: "Each status needs a valid effectname and a numeric accuracy from 0 to 100." }, { status: 400 });
+    }
+
     const newMove = {
+      statuseffects,
       id: nextId(db.moves),
       name,
       categories: Array.isArray(body.categories) && body.categories.length > 0 ? body.categories : ["target"],

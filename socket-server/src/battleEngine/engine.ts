@@ -13,6 +13,7 @@
 
 import {
   ActiveDurationEffect,
+  BattleField,
   BattleCard,
   BattleLogEntry,
   Deck,
@@ -25,10 +26,12 @@ import {
   TargetDetails,
 } from "../types";
 import { abilityBattleEffects, applyAbilityResult, hasCardAbility } from "./abilities";
-import { executeException, isException } from "./moveEngine";
-export { targetsFaintedFighter, substituteFailure } from "./moveEngine";
+import { applyEntryHazards, tickField } from "./field";
+import { SERIOUS_PUNCH, TABLE_FLIP, CONSECUTIVE_PUNCHES, needsNeutralAttack, ARCTIC_EXECUTION, canUseException, damageException, executeException, isException } from "./moveEngine";
+export { needsNeutralAttack, cloneActive, targetsFaintedFighter, substituteFailure } from "./moveEngine";
 import { calculateDamage, rollCritical } from "./damage";
-import { processAllSecondaryEffects } from "./secondaryEffects";
+import { parseStatusEffects, statusTypes } from "./statusEffects";
+import { processSecondaryEffect, processAllSecondaryEffects } from "./secondaryEffects";
 import { createDefaultStatStages, hitChance, recalcCurrentStats } from "./statStages";
 
 // ---------------------------------------------------------------------------
@@ -59,6 +62,7 @@ export function ensureBattleCard(card: Deck | BattleCard): BattleCard {
   const battleCard: BattleCard = {
     deckid: card.deckid,
     copiedAbility: card.copiedAbility,
+    crystalClone: currentHP > 0 && !!card.crystalClone,
     gearChangeCount: card.gearChangeCount ?? 0,
     substituteHP: currentHP > 0 ? card.substituteHP ?? 0 : 0,
     player: card.player,
@@ -229,6 +233,7 @@ function checkCanAct(
     if (turnsLeft <= 0) {
       attacker.status = null;
       log.push({
+        statusUpdate: { deckid: attacker.deckid, status: null },
         type: "status",
         message: `${attacker.character.name} woke up!`,
         actorDeckid: attacker.deckid,
@@ -248,6 +253,7 @@ function checkCanAct(
     if (Math.random() < 0.2) {
       attacker.status = null;
       log.push({
+        statusUpdate: { deckid: attacker.deckid, status: null },
         type: "status",
         message: `${attacker.character.name} thawed out!`,
         actorDeckid: attacker.deckid,
@@ -368,6 +374,56 @@ export function validReplacements(deck: Deck[], ids: string[]): boolean {
     ids.every(id => deck.slice(2).some(card => card.deckid === id && card.currentStats.hp > 0));
 }
 
+function battleOutcome(p1Deck: BattleCard[], p2Deck: BattleCard[]) {
+  const p1Faint = buildFaintMap(p1Deck);
+  const p2Faint = buildFaintMap(p2Deck);
+
+  let winner: PlayerType | null = null;
+  let phase: GameState["phase"] = "SELECTING";
+
+  if (p1Faint.activeCount === 0 && p2Faint.activeCount === 0) {
+    phase = "GAME_OVER";
+  } else if (p1Faint.activeCount === 0) {
+    winner = "Player 2";
+    phase = "GAME_OVER";
+  } else if (p2Faint.activeCount === 0) {
+    winner = "Player 1";
+    phase = "GAME_OVER";
+  }
+
+  if (phase !== "GAME_OVER" && (replacementSlots(p1Deck as unknown as Deck[]).length || replacementSlots(p2Deck as unknown as Deck[]).length)) {
+    phase = "REPLACING";
+  }
+
+  return {
+    faintedPlayer1: p1Faint.map, faintedPlayer2: p2Faint.map,
+    activePlayer1Count: p1Faint.activeCount, activePlayer2Count: p2Faint.activeCount,
+    phase, winner,
+  };
+}
+
+// Track transitions so a faint only grants a bonus once, even across several attacks.
+function trackAllyFaints(first: BattleCard[], second: BattleCard[], log: BattleLogEntry[]) {
+  const fallen = new Set([...first, ...second].filter(c => c.currentHP <= 0));
+  return () => {
+    for (const team of [first, second]) {
+      for (const card of team.slice(0, 2)) {
+        if (card.currentHP > 0) {
+          fallen.delete(card);
+          continue;
+        }
+        if (fallen.has(card)) continue;
+        fallen.add(card);
+        const ally = team.slice(0, 2).find(c => c !== card && c.currentHP > 0);
+        if (ally) {
+          const result = abilityBattleEffects({ hook: "ON_ALLY_FAINT", card: ally, defender: card });
+          if (result.triggered) log.push(...applyAbilityResult(result, team));
+        }
+      }
+    }
+  };
+}
+
 // Fill both sides before firing entry abilities. This step never ticks the turn clock.
 export function replaceFainted(state: GameState, first: string[], second: string[]) {
   if (state.phase !== "REPLACING" || !validReplacements(state.player1Deck, first) ||
@@ -397,8 +453,11 @@ export function replaceFainted(state: GameState, first: string[], second: string
     delay: 850,
   });
   incoming.sort((a, b) => b.currentStats.speed - a.currentStats.speed);
-  for (const card of incoming) log.push(...triggerSwitchInForCard(card, p1, p2));
-  const newState: GameState = { ...state, player1Deck, player2Deck, phase: "SELECTING", log };
+  const processFaints = trackAllyFaints(p1, p2, log);
+  for (const card of incoming) applyEntryHazards(card, state.field, log);
+  for (const card of incoming) if (card.currentHP > 0) log.push(...triggerSwitchInForCard(card, p1, p2));
+  processFaints();
+  const newState: GameState = { ...state, player1Deck, player2Deck, ...battleOutcome(p1, p2), log };
   return { newState, log };
 }
 
@@ -411,6 +470,8 @@ export function processTurn(
   const p1Deck: BattleCard[] = currentState.player1Deck.map(ensureBattleCard);
   const p2Deck: BattleCard[] = currentState.player2Deck.map(ensureBattleCard);
   const allCards = [...p1Deck, ...p2Deck];
+  let fieldAnimations = [...(currentState.fieldAnimations ?? [])];
+  const field: BattleField = structuredClone(currentState.field ?? { lotusUntil: {} });
   const slotDurationEffects: Record<string, ActiveDurationEffect[]> = {};
   if (currentState.slotDurationEffects) {
     for (const [k, list] of Object.entries(currentState.slotDurationEffects)) {
@@ -418,11 +479,37 @@ export function processTurn(
     }
   }
 
+  const processFaints = trackAllyFaints(p1Deck, p2Deck, log);
+  const switchedOut = new Set<string>();
+  function switchFighter(deck: BattleCard[], slot: number, reserve: number, forced = false) {
+    const leaving = deck[slot], entering = deck[reserve];
+    if (!leaving || !entering || entering.currentHP <= 0 || reserve < 2) return;
+    switchedOut.add(leaving.deckid);
+    leaving.crystalClone = false;
+    leaving.copiedAbility = undefined;
+    leaving.substituteHP = 0;
+    leaving.statStages = createDefaultStatStages();
+    leaving.currentStats = recalcCurrentStats(leaving);
+    [deck[slot], deck[reserve]] = [entering, leaving];
+    log.push({
+      type: "swap", actorDeckid: entering.deckid, delay: 1000,
+      message: leaving.character.name + (forced ? " was forced out! In comes " : " switched out for ") + entering.character.name + "!",
+      deckUpdates: structuredClone({ player1Deck: p1Deck, player2Deck: p2Deck }) as unknown as BattleLogEntry["deckUpdates"],
+    });
+    applyEntryHazards(entering, field, log);
+    if (entering.currentHP > 0) log.push(...triggerSwitchInForCard(entering, p1Deck, p2Deck));
+    processFaints();
+  }
+
   const sortedMoves = sortMovesByPriorityAndSpeed(selectedMoves, allCards);
   const usedMovesForCooldown: { card: BattleCard; moveName: string; cooldown: number }[] = [];
 
   // ── 1. EXECUTE SWAPS (PRIORITY +6) & MOVES IN SPEED ORDER ──────────────
-  for (const selection of sortedMoves) {
+  // Clone repeats are internal actions, never client-supplied selections.
+  const queue = sortedMoves.map(selection => ({ selection, repeat: false }));
+  while (queue.length) {
+    const { selection, repeat } = queue.shift()!;
+    if (switchedOut.has(selection.deckid)) continue;
     // Handle queued Pokémon-style switch-out action
     if (selection.actionType === "swap" && selection.swapTarget) {
       const targetDeck = selection.player === "Player 1" ? p1Deck : p2Deck;
@@ -436,55 +523,20 @@ export function processTurn(
         bIdx = Math.max(0, Math.min(selection.swapTarget.benchIndex, benched.length - 1));
       }
 
-      const enteringCard = benched[bIdx];
-      const leavingCard = active[aIdx];
-      if (!enteringCard || enteringCard.currentHP <= 0) continue;
-
-      leavingCard.copiedAbility = undefined;
-      leavingCard.substituteHP = 0;
-      leavingCard.statStages = createDefaultStatStages();
-      leavingCard.currentStats = recalcCurrentStats(leavingCard);
-      active[aIdx] = enteringCard;
-      benched[bIdx] = leavingCard;
-      const updated = [...active, ...benched];
-      if (selection.player === "Player 1") {
-        p1Deck.splice(0, p1Deck.length, ...updated);
-      } else {
-        p2Deck.splice(0, p2Deck.length, ...updated);
-      }
-
-      const cloneDeckSnapshot = (d: BattleCard[]) =>
-        d.map((c) => ({
-          ...c,
-          currentStats: { ...c.currentStats },
-          statStages: { ...c.statStages },
-          moveCooldowns: c.moveCooldowns ? { ...c.moveCooldowns } : {},
-        })) as unknown as Deck[];
-
-      log.push({
-        type: "swap",
-        message: `${leavingCard.character.name} switched out for ${enteringCard.character.name}!`,
-        actorDeckid: enteringCard.deckid,
-        deckUpdates: {
-          player1Deck: cloneDeckSnapshot(p1Deck),
-          player2Deck: cloneDeckSnapshot(p2Deck),
-        },
-        delay: 1000,
-      });
-
-      const switchInLogs = triggerSwitchInForCard(enteringCard, p1Deck, p2Deck);
-      log.push(...switchInLogs);
+      switchFighter(targetDeck, aIdx, bIdx + 2);
       continue;
     }
 
     const attacker = allCards.find((c) => c.deckid === selection.deckid);
-    if (!attacker || !checkCanAct(attacker, log)) {
+    if (!attacker || attacker.currentHP <= 0 || (!repeat && !checkCanAct(attacker, log))) {
       continue;
     }
 
-    // Use the battle's saved exception definition for accuracy and cooldown.
+    // Resolve special rules from the saved move even when the action only supplies an ID.
     const saved = attacker.character.movePool?.find(m => m.id === selection.move.id);
-    const move = saved && isException(saved) ? saved : selection.move;
+    const move = saved && (!selection.move.name || isException(saved) || saved.animation ||
+      saved.statuseffects?.length || saved.id === ARCTIC_EXECUTION || saved.id === TABLE_FLIP ||
+      saved.id === CONSECUTIVE_PUNCHES || saved.id === SERIOUS_PUNCH) ? saved : selection.move;
     if (attacker.lockedMoveIds?.includes(move.id)) {
       log.push({ type: "miss", actorDeckid: attacker.deckid,
         message: move.name + " has already been used successfully this battle!" });
@@ -502,9 +554,25 @@ export function processTurn(
       continue;
     }
 
+    if (needsNeutralAttack(move, attacker.statStages.attack)) {
+      log.push({ type: "miss", actorDeckid: attacker.deckid, message: "Serious Punch requires neutral or higher Attack!" });
+      continue;
+    }
+    const exception = isException(move);
+    if (exception && !canUseException(attacker, move)) {
+      log.push({ type: "miss", message: "This fighter cannot use that move." });
+      continue;
+    }
+    const afterDamage = damageException(move);
+    const isDamaging = move.power > 0 && move.category !== "STATUS";
+    if (!repeat && attacker.crystalClone && isDamaging && !exception) {
+      attacker.crystalClone = false;
+      queue.unshift({ selection, repeat: true });
+    }
+
     const announcement: BattleLogEntry = {
       type: "move",
-      message: `${attacker.character.name} used ${move.name}!`,
+      message: repeat ? "Crystal Clone repeated " + move.name + "!" : `${attacker.character.name} used ${move.name}!`,
       actorDeckid: attacker.deckid,
       delay: 1100,
     };
@@ -512,17 +580,33 @@ export function processTurn(
     // Playback starts after resolution, so only successful moves get a clip.
     const onConnected = () => {
       if (move.moveSound) announcement.moveSound = move.moveSound;
-      if (move.cooldown && move.cooldown > 0) {
+      const name = move.animation?.trim();
+      if (name) {
+        const duration = Math.max(1, Math.floor(move.duration || 1));
+        announcement.fieldAnimation = { name, until: currentState.round + duration - 1 };
+        fieldAnimations = fieldAnimations.filter(active => active.name !== name);
+        fieldAnimations.push(announcement.fieldAnimation);
+      }
+      if (move.cooldown && move.cooldown > 0 && (!repeat || !usedMovesForCooldown.some(u => u.card === attacker && u.moveName === move.name))) {
         usedMovesForCooldown.push({ card: attacker, moveName: move.name, cooldown: move.cooldown });
       }
     };
-    if (isException(move)) {
-      const result = executeException(attacker, { "Player 1": p1Deck, "Player 2": p2Deck }, { ...selection, move });
+    if (exception && !afterDamage) {
+      const result = executeException(attacker, { "Player 1": p1Deck, "Player 2": p2Deck }, { ...selection, move }, field, currentState.round);
       log.push(result);
       if (result.type !== "miss") onConnected();
+      processFaints();
       continue;
     }
-    announcement.targetDeckids = selection.targets
+    const statuses = parseStatusEffects(move.statuseffects) ?? [];
+    const singleTarget = !!afterDamage || (move.targetTypes?.[0] ?? move.target?.toLowerCase()) === "single";
+    const enemies = attacker.player === "Player 1" ? p2Deck : p1Deck;
+    const flipCandidates: BattleCard[] = [];
+    const targets = move.id === TABLE_FLIP
+      ? enemies.slice(0, 2).flatMap((c, targetIndex) => c.currentHP > 0
+        ? [{ deckid: c.deckid, character: c.character, player: c.player, targetIndex }] : [])
+      : singleTarget ? selection.targets.slice(0, 1) : selection.targets;
+    announcement.targetDeckids = targets
       .map((t) => resolveTargetCard(t, p1Deck, p2Deck)?.deckid)
       .filter((id): id is string => Boolean(id));
 
@@ -534,19 +618,18 @@ export function processTurn(
     const perMoveEffects = moveEffects.filter(
       (e) => e.target !== "TARGET" && e.type !== "HEAL" && e.type !== "RECOIL"
     );
-    const healAmount = move.healAmount ?? move.healamount ?? 0;
+    const healAmount = afterDamage ? 0 : move.healAmount ?? move.healamount ?? 0;
 
     const attackerSideActive = (attacker.player === "Player 1" ? p1Deck : p2Deck).slice(0, 2);
     const partyMember =
       attackerSideActive.find((c) => c.deckid !== attacker.deckid && c.currentHP > 0) ?? null;
 
-    const enemies = attacker.player === "Player 1" ? p2Deck : p1Deck;
     const spread = (move.target === "DOUBLE" || move.targetTypes?.includes("double")) &&
-      selection.targets.length === 2 && selection.targets.every(t => t.player !== attacker.player) &&
+      targets.length === 2 && targets.every(t => t.player !== attacker.player) &&
       enemies.slice(0, 2).filter(c => c.currentHP > 0).length === 2;
     let anyTargetHit = false;
 
-    for (const targetRef of selection.targets) {
+    targetLoop: for (const targetRef of targets) {
       const defender = resolveTargetCard(targetRef, p1Deck, p2Deck);
       if (!defender || defender.currentHP <= 0) continue;
 
@@ -592,17 +675,22 @@ export function processTurn(
 
       // Apply damage if damaging move
       let damageDealt = 0;
-      const isDamaging = (move.power ?? 0) > 0 && move.category !== "STATUS";
-      const decoy = defender !== attacker ? defender.substituteHP ?? 0 : 0;
-      if (decoy && !isDamaging) {
+      if (defender !== attacker && defender.substituteHP && !isDamaging) {
         log.push({ type: "miss", sound: "miss", targetDeckids: [defender.deckid],
           message: defender.character.name + "'s substitute blocked " + move.name + "!" });
         continue;
       }
 
-      if (isDamaging) {
+      const hits = move.id === CONSECUTIVE_PUNCHES ? 2 + Math.floor(Math.random() * 4) : 1;
+      for (let hit = 0; isDamaging && hit < hits && defender.currentHP > 0 && attacker.currentHP > 0; hit++) {
+        const decoy = defender !== attacker ? defender.substituteHP ?? 0 : 0;
         const isCrit = rollCritical(attacker);
-        damageDealt = Math.min(decoy || defender.currentHP, calculateDamage(attacker, defender, move, isCrit, spread));
+        const execution = move.id === ARCTIC_EXECUTION && defender.status === "freeze" && !decoy;
+        const power = move.power * (execution ? 2 : 1);
+        const strike = { ...move, power: repeat ? Math.max(1, Math.floor(power * 0.4)) : power };
+        const damage = calculateDamage(attacker, defender, strike, isCrit, spread);
+        const boosted = field.weather?.caster === attacker.deckid && move.element === "ice";
+        damageDealt = Math.min(decoy || defender.currentHP, boosted ? Math.floor(damage * 1.2) : damage);
 
         if (isCrit) {
           log.push({
@@ -634,12 +722,15 @@ export function processTurn(
               (defender.substituteHP ? "!" : " and broke!"),
             substituteUpdate: { deckid: defender.deckid, hp: defender.substituteHP },
           });
+          afterDamage?.(attacker, damageDealt, log);
           // Even the breaking hit only reaches the decoy. Drain and recoil use actual HP removed.
           const feedback = perTargetEffects.filter(e => e.type === "HEAL" || e.type === "RECOIL");
           log.push(...processAllSecondaryEffects(feedback, attacker, defender, damageDealt, partyMember));
+          if (hit + 1 === hits) continue targetLoop;
           continue;
         }
         defender.currentHP -= damageDealt;
+        if (move.id === TABLE_FLIP && defender.currentHP > 0) flipCandidates.push(defender);
         defender.currentStats.hp = defender.currentHP;
         log.push({
           type: "effect",
@@ -650,6 +741,13 @@ export function processTurn(
           hpUpdates: [{ deckid: defender.deckid, currentHP: defender.currentHP }],
           delay: 1200,
         });
+
+        afterDamage?.(attacker, damageDealt, log);
+        if (damageDealt > 0 && (execution || (move.element === "fire" && defender.status === "freeze" && defender.currentHP > 0))) {
+          defender.status = null;
+          log.push({ type: "status", message: defender.character.name + " thawed out!",
+            statusUpdate: { deckid: defender.deckid, status: null }, targetDeckids: [defender.deckid] });
+        }
 
         // Contact ability hook (Static, Flame Body, Rough Skin, Poison Point)
         if (move.contact && defender.currentHP > 0) {
@@ -699,6 +797,23 @@ export function processTurn(
       }
 
       anyTargetHit = true;
+
+      // Each row rolls only after a hit. The first successful major condition owns the slot.
+      if (statuses.length && defender.currentHP > 0) {
+        const existing = defender.status;
+        for (const row of statuses) {
+          if (defender.status) break;
+          log.push(...processSecondaryEffect(
+            { type: statusTypes[row.effectname], target: "TARGET", chance: row.accuracy },
+            attacker, defender, damageDealt, partyMember, !isDamaging
+          ));
+        }
+        if (!isDamaging && (existing || !defender.status)) {
+          log.push({ type: "status", targetDeckids: [defender.deckid],
+            message: existing ? defender.character.name + " already has a status condition!"
+              : move.name + " inflicted no status." });
+        }
+      }
 
       // Secondary effects targeting this hit target (or drain/recoil)
       if (perTargetEffects.length > 0) {
@@ -779,6 +894,15 @@ export function processTurn(
       }
     }
 
+    processFaints();
+    if (flipCandidates.length) {
+      const reserves = enemies.slice(2).filter(c => c.currentHP > 0);
+      if (reserves.length) {
+        const out = flipCandidates[Math.floor(Math.random() * flipCandidates.length)];
+        const incoming = reserves[Math.floor(Math.random() * reserves.length)];
+        switchFighter(enemies, enemies.indexOf(out), enemies.indexOf(incoming), true);
+      }
+    }
     if (anyTargetHit) onConnected();
 
     // Per-move SELF / PARTY_MEMBER effects & selfheal / healpartymember (run ONCE per move)
@@ -850,9 +974,11 @@ export function processTurn(
     };
   }
 
+  processFaints();
   const activeCards = [...p1Deck.slice(0, 2), ...p2Deck.slice(0, 2)];
 
   for (const card of activeCards) {
+    processFaints();
     card.hasFlinched = false;
     if (card.currentHP <= 0) continue;
 
@@ -969,39 +1095,21 @@ export function processTurn(
   }
 
   // ── 3. RECOMPUTE FAINT COUNTS & WINNER ─────────────────────────────────
-  for (const card of allCards) if (card.currentHP <= 0) card.substituteHP = 0;
-  const p1Faint = buildFaintMap(p1Deck);
-  const p2Faint = buildFaintMap(p2Deck);
-
-  let winner: PlayerType | null = null;
-  let phase: GameState["phase"] = "SELECTING";
-
-  if (p1Faint.activeCount === 0 && p2Faint.activeCount === 0) {
-    phase = "GAME_OVER";
-  } else if (p1Faint.activeCount === 0) {
-    winner = "Player 2";
-    phase = "GAME_OVER";
-  } else if (p2Faint.activeCount === 0) {
-    winner = "Player 1";
-    phase = "GAME_OVER";
+  tickField(field, currentState.round, activeCards, log);
+  processFaints();
+  for (const card of allCards) if (card.currentHP <= 0) {
+    card.substituteHP = 0;
+    card.crystalClone = false;
   }
-
-  if (phase !== "GAME_OVER" && (replacementSlots(p1Deck as unknown as Deck[]).length || replacementSlots(p2Deck as unknown as Deck[]).length)) {
-    phase = "REPLACING";
-  }
-
   const newState: GameState = {
     ...currentState,
     player1Deck: p1Deck as unknown as Deck[],
     player2Deck: p2Deck as unknown as Deck[],
-    faintedPlayer1: p1Faint.map,
-    faintedPlayer2: p2Faint.map,
-    activePlayer1Count: p1Faint.activeCount,
-    activePlayer2Count: p2Faint.activeCount,
+    ...battleOutcome(p1Deck, p2Deck),
+    field,
+    fieldAnimations: fieldAnimations.filter(active => active.until > currentState.round),
     turn: "Player 1",
     round: currentState.round + 1,
-    phase,
-    winner,
     selectedMoves: [],
     glowingCards: { moveMaker: null, targets: [] },
     processingMoves: false,

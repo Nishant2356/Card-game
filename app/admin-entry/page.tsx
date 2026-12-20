@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { ABILITIES } from "@/lib/constants/abilities";
-import { EffectType, MoveEffect, StatName } from "@/app/types";
+import { statusTypes } from "@/socket-server/src/battleEngine/statusEffects";
+import { EffectType, MoveEffect, StatName, StatusEffect } from "@/app/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +22,7 @@ const MOVE_ROLES = [
 const MOVE_EFFECT_TAGS = ["buff", "debuff"];
 const TARGET_TYPES_LEGACY = ["single", "double", "select", "all", "self"];
 
-const ELEMENTS = ["normal", "fire", "water", "lightning", "dark", "psychic", "holy", "physical_force", "void"];
+const ELEMENTS = ["normal", "fire", "ice", "water", "lightning", "dark", "psychic", "holy", "physical_force", "void"];
 const CATEGORIES_V2 = ["DAMAGE", "STATUS", "DAMAGE_STATUS", "EXCEPTION"];
 const TARGETS_V2 = ["SINGLE", "DOUBLE", "SELECT", "ALL", "SELF", "PARTY_MEMBER"];
 const EFFECT_TYPES: EffectType[] = [
@@ -61,6 +62,7 @@ export default function AdminEntryPage() {
   const [category, setCategory] = useState("DAMAGE");
   const [priority, setPriority] = useState(0);
   const [target, setTarget] = useState("SINGLE");
+  const [statuseffects, setStatusEffects] = useState<StatusEffect[]>([]);
   const [moveEffects, setMoveEffects] = useState<MoveEffect[]>([]);
 
   const [power, setPower] = useState(60);
@@ -153,6 +155,7 @@ export default function AdminEntryPage() {
           category,
           priority,
           target,
+          statuseffects,
           moveEffects,
           power,
           accuracy,
@@ -179,6 +182,7 @@ export default function AdminEntryPage() {
         setAffectedStats2([]);
         setSelfeffects([]);
         setDurationeffects([]);
+        setStatusEffects([]);
         setMoveEffects([]);
         setExceptionHandler("");
         setMoveSound("");
@@ -535,6 +539,33 @@ export default function AdminEntryPage() {
                     ))}
                   </div>
 
+                  <div className="border border-white/10 rounded-xl p-4 bg-black/30 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">Status effects</span>
+                      <Button type="button" size="sm" onClick={() => setStatusEffects(rows => [...rows, { effectname: "freeze", accuracy: 100 }])}>
+                        + Add status
+                      </Button>
+                    </div>
+                    <p className="text-xs text-white/60">After a hit, try each chance in order. Only one major condition can affect a fighter at a time.</p>
+                    {statuseffects.map((row, idx) => (
+                      <div key={idx} className="flex items-end gap-2">
+                        <label className="flex-1 text-xs">Condition
+                          <select className={selectClass} value={row.effectname}
+                            onChange={e => setStatusEffects(rows => rows.map((r, i) => i === idx
+                              ? { ...r, effectname: e.target.value as StatusEffect["effectname"] } : r))}>
+                            {Object.keys(statusTypes).map(name => <option key={name} value={name}>{name}</option>)}
+                          </select>
+                        </label>
+                        <label className="w-24 text-xs">Chance (%)
+                          <Input type="number" required min={0} max={100} step="any" value={row.accuracy}
+                            onChange={e => setStatusEffects(rows => rows.map((r, i) => i === idx
+                              ? { ...r, accuracy: Number(e.target.value) } : r))} />
+                        </label>
+                        <Button type="button" size="sm" onClick={() => setStatusEffects(rows => rows.filter((_, i) => i !== idx))}>Remove</Button>
+                      </div>
+                    ))}
+                  </div>
+
                   {/* moveEffects (v2 chance-based secondary effects) */}
                   <div className="border border-white/10 rounded-xl p-4 bg-black/30 space-y-3">
                     <div className="flex items-center justify-between">
@@ -653,7 +684,12 @@ export default function AdminEntryPage() {
                     </div>
                     <div>
                       <label className="text-xs text-white/70">animation (optional)</label>
-                      <Input value={animation} onChange={(e) => setAnimation(e.target.value)} placeholder="e.g. slash_vfx" className={inputClass} />
+                      <Input value={animation} onChange={(e) => setAnimation(e.target.value)} list="domain-effects" placeholder="e.g. infinite_void" className={inputClass} />
+                      <datalist id="domain-effects">
+                        <option value="infinite_void" />
+                        <option value="malevolent_shrine" />
+                      </datalist>
+                      <p className="mt-1 text-xs text-white/60">Use infinite_void or malevolent_shrine. A hit activates the field for the move's duration in turns.</p>
                     </div>
                   </div>
 

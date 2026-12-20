@@ -1,0 +1,1 @@
+ALTER TABLE "Move" ADD COLUMN "statuseffects" JSONB NOT NULL DEFAULT '[]';

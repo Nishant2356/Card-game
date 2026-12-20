@@ -59,7 +59,7 @@ test("random squads play complete solo battles with replacements", t => {
       const bot = botActions(state);
       const rival = botActions({ player1Deck: state.player2Deck, player2Deck: state.player1Deck });
       state = processTurn(state, [...rival, ...bot]).newState;
-      if (state.phase === "REPLACING") {
+      while (state.phase === "REPLACING") {
         const ids = botReplacements(state.player2Deck);
         replacements += ids.length;
         state = replaceFainted(state, botReplacements(state.player1Deck), ids).newState;
