@@ -1977,7 +1977,7 @@
       "relatedCharacters": [
         {
           "characterid": 9,
-          "name": "Heavyweight"
+          "name": "Saitama"
         }
       ],
       "description": "Requires neutral or higher Attack. Ignore positive Defense stages and strike one target. On hit, lose 3 Attack stages. 200 power, 90% accuracy. 4-turn cooldown.",
@@ -2015,7 +2015,7 @@
       "relatedCharacters": [
         {
           "characterid": 9,
-          "name": "Heavyweight"
+          "name": "Saitama"
         }
       ],
       "description": "Hit one target 2 to 5 times for 25 power each. Each hit rolls damage separately. Remaining punches continue after breaking a substitute. 95% accuracy. 1-turn cooldown.",
@@ -2053,7 +2053,7 @@
       "relatedCharacters": [
         {
           "characterid": 9,
-          "name": "Heavyweight"
+          "name": "Saitama"
         }
       ],
       "description": "Hit both enemies. Force one surviving enemy hit directly to switch with a random healthy reserve if available. 90 power, 90% accuracy. 2-turn cooldown.",
@@ -2100,7 +2100,7 @@
       "relatedCharacters": [
         {
           "characterid": 9,
-          "name": "Heavyweight"
+          "name": "Saitama"
         }
       ],
       "description": "Intimidate one target without dealing damage. Lower its Attack and Special Attack by 1 stage each. 100% accuracy. 3-turn cooldown.",
