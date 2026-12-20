@@ -1,63 +1,55 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { ArrowRight, AudioLines, Bot, BookOpen, DoorOpen, Layers3, Play, Swords, VolumeX, X, Zap } from "lucide-react";
+import { useRef } from "react";
+import { BookOpen, ChevronsRight, DoorOpen, Plus, Swords, UserRound, UsersRound, X } from "lucide-react";
+import "./menu.css";
 
-const features = [
-  { icon: Layers3, title: "Build your deck", text: "Assemble a squad of four fighters with complementary abilities." },
-  { icon: Swords, title: "Challenge a rival", text: "Create a private room and face a friend in a head-to-head duel." },
-  { icon: Zap, title: "Master your moves", text: "Time your attacks and swap fighters to turn the tide of battle." },
-];
+function Title() {
+  return <h1 aria-label="Anime Clash">
+    <svg viewBox="-30 -12 496 255" aria-hidden="true" fillRule="evenodd">
+      <g transform="translate(49 0) skewX(-15)">
+        <path fill="#fff9e9" d="M0 103 24 0H85L94 103H61L60 86H37L33 103ZM42 63H59L56 21H52Z
+          M100 103V0H136L156 48V0H186V103H151L130 55V103Z
+          M192 0H225V103H192Z
+          M231 103V0H272L286 46 301 0H341V103H311V48L296 92H275L261 48V103Z
+          M347 0H426L420 25H379V39H415V62H379V78H421L414 103H347Z"/>
+        <path transform="translate(0 110)" fill="url(#vermilion)" d="M18 0H85L81 29H36L33 33V75L37 79H83L77 108H14L0 93V18Z
+          M90 0H124V79H158L151 108H90Z
+          M156 108 181 0H239L252 108H219L217 89H193L189 108ZM198 66H215L211 22H208Z
+          M274 0H342L337 26H292L289 29V39L329 46 341 59V91L324 108H255L260 81H304L308 78V68L269 61 256 48V17Z
+          M348 0H380V40H402V0H435V108H402V68H380V108H348Z"/>
+        <path fill="#ff4933" d="M-26 105 -3 29 -9 84Z M-45 105 -14 48 -32 100Z M175 236 444 220 378 231Z"/>
+      </g>
+      <defs><linearGradient id="vermilion" x2="0" y2="1"><stop stopColor="#ff6341"/><stop offset="1" stopColor="#ee221b"/></linearGradient></defs>
+    </svg>
+  </h1>;
+}
 
 export default function LandingPage() {
-  const guide = useRef<HTMLDialogElement>(null);
-  const music = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-
-  async function toggleMusic() {
-    const track = music.current;
-    if (!track) return;
-    if (!track.paused) return track.pause();
-    track.volume = 0.3;
-    try { await track.play(); } catch { setPlaying(false); }
-  }
-
-  return (
-    <main className="landing-arena" id="arena">
-      <header className="landing-header">
-        <a href="#arena" className="landing-brand"><span className="landing-mark" aria-hidden="true"><i/><i/><i/></span>ANIME CLASH</a>
-        <nav aria-label="Main navigation"><a href="#arena" className="landing-active" aria-current="page">Arena</a><button onClick={() => guide.current?.showModal()}>How to play</button></nav>
-        <button className="landing-sound" onClick={toggleMusic} aria-label="Arena music" aria-pressed={playing}>{playing ? <AudioLines size={16}/> : <VolumeX size={16}/>}<span>Sound {playing ? "on" : "off"}</span></button>
-        <audio ref={music} preload="none" loop src="/sounds/background/background_music.mp3" onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}/>
-      </header>
-      <section className="landing-hero" aria-labelledby="game-title">
-        <div className="landing-art" aria-hidden="true"/>
-        <div className="landing-shade"/>
-        <div className="landing-embers" aria-hidden="true">{Array.from({length: 18}, (_, i) => <i key={i} style={{left: (15 + i * 29 % 85) + "%", top: (12 + i * 19 % 84) + "%", animationDelay: (-i * .87) + "s"}}/>)}</div>
-        <div className="landing-copy">
-          <div className="landing-kicker"><i/> Multiverse card arena</div>
-          <h1 id="game-title">ANIME<br/><em>CLASH</em></h1>
-          <p>Build your deck. Summon your legends.<br/>Challenge a rival in tactical 1v1 card battles.</p>
-          <div className="landing-actions">
-            <Link className="landing-play" href="/create-room-page"><Play size={16} fill="currentColor"/>Create room<ArrowRight size={17}/></Link>
-            <Link className="landing-join" href="/join-room-page"><DoorOpen size={17}/>Join a room</Link>
-            <Link className="landing-join landing-solo" href="/solo"><Bot size={18}/>Play vs Bot</Link>
-          </div>
+  const rooms = useRef<HTMLDialogElement>(null);
+  return <main className="title-screen">
+    <div className="title-art" aria-hidden="true"/>
+    <div className="cinders" aria-hidden="true">{Array.from({length:48},(_,i)=>
+      <i key={i} style={{left:(i*37%101)+"%",top:(i*61%113)+"%",animationDelay:-i*.87+"s",animationDuration:5+i%9+"s"}}/>)}</div>
+    <Link className="book-link" href="/guide" aria-label="Game guide" title="Game guide"><BookOpen/></Link>
+    <section>
+      <Title/>
+      <div className="mode-list">
+        <Link href="/solo"><UserRound/>Single Player<ChevronsRight/></Link>
+        <button onClick={()=>rooms.current?.showModal()} aria-haspopup="dialog"><UsersRound/>Multiplayer<ChevronsRight/></button>
+      </div>
+    </section>
+    <dialog ref={rooms} aria-labelledby="room-title" onClick={e=>{if(e.target===rooms.current) rooms.current?.close()}}>
+      <div>
+        <button aria-label="Close" onClick={()=>rooms.current?.close()}><X/></button>
+        <Swords color="#ff543c" size={34}/>
+        <h2 id="room-title">Multiplayer</h2>
+        <div className="mode-list">
+          <Link href="/create-room-page"><Plus/>Create room<ChevronsRight/></Link>
+          <Link href="/join-room-page"><DoorOpen/>Join room<ChevronsRight/></Link>
         </div>
-        <div className="landing-caption" aria-hidden="true"><i/> THE CRIMSON RONIN</div>
-      </section>
-      <section className="landing-manual" aria-labelledby="manual-title">
-        <div className="landing-sectionHead"><h2 id="manual-title"><i/>Battle briefing</h2><span/></div>
-        <div className="landing-grid">{features.map(({icon: Icon,title,text}) => <article key={title}><div className="landing-icon"><Icon size={23} strokeWidth={1.6}/></div><div><h3>{title}</h3><p>{text}</p></div></article>)}</div>
-      </section>
-      <dialog className="landing-dialog" ref={guide} aria-labelledby="guide-title" onClick={e => {if (e.target === guide.current) guide.current?.close();}}>
-        <div><button className="landing-close" onClick={() => guide.current?.close()} aria-label="Close guide"><X/></button>
-          <BookOpen color="#ff5645"/><h2 id="guide-title">How to play</h2>
-          <ol><li><strong>Choose your opponent</strong>Play vs Bot for a solo match, or create a room and share its ID with a friend.</li><li><strong>Choose four fighters</strong>Confirm your squad in battle preparation. Once both teams are ready, start the match.</li><li><strong>Win the duel</strong>Choose moves and swap fighters to counter your rival. Defeat their team to win.</li></ol>
-          <Link className="landing-play" href="/create-room-page">Create a room <ArrowRight size={17}/></Link>
-        </div>
-      </dialog>
-    </main>
-  );
+      </div>
+    </dialog>
+  </main>;
 }

@@ -61,9 +61,7 @@ export default function CharacterCard({
       const updated = [...selectedMoves];
       updated[moveIndexToEdit] = newMove;
       setLocalMoves(updated);
-      if (selected) {
-        onSelectionChange(character.id, { name: character.name, moves: updated });
-      }
+      onSelectionChange(character.id, { name: character.name, moves: updated });
     }
     setMoveModalOpen(false);
   };
@@ -72,8 +70,6 @@ export default function CharacterCard({
     onSelect(character.id);
     if (!selected) {
       onSelectionChange(character.id, { name: character.name, moves: selectedMoves });
-    } else {
-      onSelectionChange(character.id, { name: character.name, moves: [] });
     }
   };
 
@@ -83,7 +79,7 @@ export default function CharacterCard({
   };
 
   const cardShadow = selected
-    ? "0 0 24px 4px rgba(255, 255, 255, 0.72), 0 0 8px 1px rgba(255, 255, 255, 0.9)"
+    ? "0 0 13px 1px rgba(255, 154, 79, 0.62)"
     : `0 0 18px ${theme.glowColor}`;
 
   const cardBorder = selected ? "2px solid #ffffff" : `1.5px solid ${theme.borderColor}`;
@@ -91,8 +87,8 @@ export default function CharacterCard({
   return (
     <TooltipProvider>
       <div
-        className="relative select-none transition-all duration-300 ease-out hover:-translate-y-1.5 hover:scale-[1.03]"
-        style={{ perspective: "1000px", width: "195px", height: "295px" }}
+        className="picker-card relative select-none transition-all duration-300 ease-out hover:-translate-y-1.5 hover:scale-[1.03]"
+        style={{ perspective: "1000px" }}
       >
         <div
           className={`relative w-full h-full transition-transform duration-500 ${
@@ -107,6 +103,16 @@ export default function CharacterCard({
           {/* ── FRONT SIDE (Full-Art + Bottom Stats) ─────────────────────── */}
           <div
             onClick={handleSelectClick}
+            role="button"
+            tabIndex={flipped ? -1 : 0}
+            aria-pressed={selected}
+            aria-label={character.name}
+            onKeyDown={event => {
+              if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                handleSelectClick();
+              }
+            }}
             className="absolute inset-0 rounded-2xl overflow-hidden cursor-pointer bg-slate-950 flex flex-col justify-end"
             style={{
               backfaceVisibility: "hidden",

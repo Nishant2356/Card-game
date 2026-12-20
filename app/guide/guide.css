@@ -1,0 +1,66 @@
+.manual {
+  min-height:100dvh;color:#fff6e9;padding:0 max(4vw,16px) 64px;
+  background:linear-gradient(110deg,#0c0b0ffa,#110d11de),url('/images/duel-courtyard.webp') center/cover fixed;
+  font-family:var(--font-geist-sans,Arial),sans-serif;
+}
+.manual header,.manual footer,.manual header span,.manual a,.manual button,.manual .options {display:flex;align-items:center;gap:10px}
+.manual header,.manual footer {justify-content:space-between}
+.manual header,.manual .spread {max-width:1080px;margin:auto}
+.manual header {padding:24px 0;border-bottom:1px solid #fff2;font-weight:750}
+.manual header span,.manual h1,.manual .guide-art b {text-transform:uppercase;font-style:italic;font-weight:950;letter-spacing:-.04em}
+.manual header span {font-size:clamp(16px,3vw,22px)}
+.manual header svg,.manual small,.manual strong {color:#ff775b}
+.manual .spread {display:grid;grid-template-columns:245px 1fr;gap:4vw;margin-top:4vh}
+.manual nav {position:sticky;top:28px;align-self:start}
+.manual button,.manual select,.manual summary,.manual .primary {cursor:pointer;font-size:14px;font-weight:750}
+.manual button,.manual .primary,.manual select {border:1px solid #ffffff30;background:#242226;padding:12px 16px;min-height:44px;border-radius:5px}
+.manual nav button {width:100%;gap:16px;background:none;border:0;border-left:3px solid transparent;border-radius:0;text-align:left;color:#c9bfc1}
+.manual nav button[aria-current],.manual button[aria-pressed=true] {border-color:#ff543e;color:#fff;background:#ff50231c}
+.manual button:hover:not(:disabled),.manual summary:hover,.manual a:hover {filter:brightness(1.3);color:#ff977f}
+.manual button:disabled {cursor:default}
+.manual small {display:block;text-transform:uppercase;letter-spacing:.12em;font:700 11px/1.6 var(--font-geist-mono,monospace)}
+.manual article {min-width:0;padding:clamp(18px,3.6vw,52px);background:#161519f7;border:1px solid #fff2;border-top:3px solid #ff5137;box-shadow:0 24px 90px #0005}
+.manual article>select {display:none}
+.manual h1 {font-size:clamp(30px,4.5vw,56px);margin:10px 0 20px;line-height:1.04}
+.manual h3 {margin-top:24px;font-weight:800;font-size:20px}
+.manual p,.manual li {line-height:1.65;font-size:clamp(14px,1.4vw,16px);color:#d3cfd0;margin:12px 0}
+.manual ol {list-style:decimal;padding-left:22px}
+.manual li::marker {color:#ff6c4e;font-weight:bold}
+.manual .guide-art,.manual .domain-demo {height:clamp(165px,24vw,250px);position:relative;isolation:isolate;overflow:hidden;margin:20px 0}
+.manual .guide-art {display:grid;place-content:center;justify-items:center;background:linear-gradient(#1c080a22,#110a0cc9),url('/images/duel-courtyard.webp') center/cover}
+.manual .guide-art b {font-size:52px;text-shadow:0 4px 6px #000}
+.manual .options {flex-wrap:wrap;margin:20px 0;gap:7px}
+.manual .practice {background:#0d0d10;border:1px solid #fff2;padding:clamp(12px,2vw,24px);margin:20px 0}
+.manual .practice b {display:block;font-size:clamp(19px,2vw,26px);margin:12px 0}
+.manual .practice label {display:block;margin-top:20px}
+.manual input {display:block;accent-color:#ff573b;width:100%;margin:12px 0}
+.manual .squad,.manual .targets,.manual .profile {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+.manual .targets,.manual .profile {grid-template-columns:repeat(2,1fr);max-width:410px;margin-inline:auto}
+.manual .targets button,.manual .squad button {display:grid;min-width:0;padding:5px;font-size:12px;gap:6px}
+.manual .squad button:enabled,.manual .targets button:enabled {border-color:coral}
+.manual .squad button:first-child:not(:enabled) {background:#231b1a}
+.manual meter {width:100%;accent-color:#31cc95}
+.manual .portrait {position:relative;aspect-ratio:4/5;overflow:hidden;background:#282128;border-bottom:3px solid;display:grid;place-items:center}
+.manual .portrait img {position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
+.manual .portrait strong {font-size:42px;font-weight:950}
+.manual .portrait span {position:absolute;bottom:0;width:100%;background:linear-gradient(transparent,#07070aec 60%);padding:30px 3px 6px;text-align:center;font-size:clamp(10px,1.1vw,14px);font-weight:850}
+.manual .profile {align-items:center;gap:18px}
+.manual .profile p {margin:4px 0;display:flex;justify-content:space-between;font-size:14px}
+.manual select {width:100%}
+.manual details {border-top:1px solid #fff2}
+.manual summary {padding:15px 0;font-size:16px}
+.manual footer {padding-top:20px;border-top:1px solid #fff2;margin-top:28px}
+.manual footer button:disabled {opacity:.4}
+.manual .primary,.manual .primary:hover:not(:disabled),.manual a.primary:hover {background:#ff593e;color:#160d0d;border:none}
+@media(max-width:820px){
+  .manual nav {display:none}
+  .manual article>select {display:block;margin-bottom:22px}
+  .manual .spread {display:block;margin-top:16px}
+  .manual header {padding:16px 0;font-size:14px}
+}
+@media(max-width:510px){
+  .manual .squad {grid-template-columns:repeat(2,1fr)}
+  .manual .squad .portrait {aspect-ratio:1.25}
+  .manual button,.manual .primary {padding:10px;font-size:13px}
+  .manual .profile p {font-size:12px}
+}

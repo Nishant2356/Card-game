@@ -1,0 +1,61 @@
+.title-screen {
+  min-height:100svh; min-height:100dvh; display:grid; align-items:center; position:relative;
+  isolation:isolate; overflow:hidden; background:#0b0a0d; color:#fff9ec;
+  font-family:var(--font-geist-sans,Arial),sans-serif;
+}
+.title-art,.title-screen::before,.cinders { position:absolute; inset:0; pointer-events:none; z-index:-2 }
+.title-art {
+  background:url('/images/crimson-arena.webp') right 36% / cover no-repeat;
+  transform-origin:86% 34%; animation:approach 16s ease-in-out infinite alternate;
+}
+.title-screen::before { content:""; z-index:-1;
+  background:linear-gradient(90deg,#090910e8,#09090ecc 20%,#0c090f44 52%,transparent 78%),linear-gradient(0deg,#08060ce6,transparent 28%,transparent 82%,#110c162e);
+}
+.title-screen section { margin:5vh 0 5vh 8vw; width:min(40vw,78vh,640px); animation:enterMenu .65s ease-out both }
+.title-screen h1 {margin:0 0 6%;transform:rotate(-5deg);filter:drop-shadow(0 7px 0 #170b0e) drop-shadow(0 0 22px #0007)}
+.title-screen h1 svg { display:block; width:100% }
+.mode-list { width:85%; margin:auto; display:grid; gap:clamp(10px,1.9vh,20px); transform:skewX(-11deg) }
+.mode-list > * {
+  display:grid; grid-template-columns:auto 1fr auto; align-items:center; position:relative;
+  width:100%; padding:0 6%; gap:5%; min-height:clamp(50px,8.3vh,84px);
+  text-transform:uppercase; font-weight:950; font-size:clamp(16px,1.68vw,28px); letter-spacing:.015em;
+  text-decoration:none; cursor:pointer; text-align:left; color:#fffaef;
+  border:1px solid #fff6; background:linear-gradient(100deg,#201d21,#100d10eb);
+  box-shadow:inset 4px 0 #ff5037,0 8px 30px #0005; transition:transform .2s,filter .2s;
+}
+.mode-list > :first-child { background:linear-gradient(110deg,#ff6842,#ff3726 88%); border-color:#ff8569; color:#160b0c; box-shadow:inset 4px 0 #ffcf99,0 5px 32px #ff281c42 }
+.mode-list > *::before { content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#fff5,transparent 70%) -200px 0/120px 100% no-repeat;animation:glint 6s infinite }
+.mode-list > :last-child::before {animation-delay:.35s}
+.mode-list > *:is(:hover,:focus-visible){transform:translateX(3%);filter:brightness(1.23);outline:2px solid #fff;outline-offset:3px}
+.mode-list svg {width:1.15em;height:1.15em;stroke-width:2.6;transform:skewX(11deg)}
+.mode-list svg:last-child {opacity:.68}
+.book-link,.title-screen dialog>div>button {position:absolute;display:grid;place-items:center;right:max(4vw,20px);top:max(4vh,env(safe-area-inset-top),20px);width:54px;height:54px;background:#100c11dc;border:1px solid #ffefdc82;box-shadow:0 4px 14px #0006;border-radius:12px;cursor:pointer;color:#fff5df;z-index:2}
+.book-link:hover,.title-screen dialog>div>button:hover {color:#ff694a;border-color:currentColor}
+.title-screen dialog {margin:auto;padding:0;border:1px solid #93534c;border-top:3px solid #ff4934;width:min(92vw,480px);background:linear-gradient(#210c10dd,#121013 65%),url('/images/duel-courtyard.webp') center/cover;color:inherit}
+.title-screen dialog::backdrop {background:#07060bcc;backdrop-filter:blur(8px)}
+.title-screen dialog>div {padding:38px 4%;text-align:center}
+.title-screen dialog>div>svg {margin:auto}
+.title-screen dialog>div>button {right:12px;top:12px;width:42px;height:42px}
+.title-screen h2 {font-size:clamp(26px,4vw,38px);font-weight:950;text-transform:uppercase;font-style:italic;margin:8px 0 26px}
+.title-screen dialog .mode-list>* {font-size:18px;min-height:56px}
+.cinders {z-index:0}
+.cinders i {position:absolute;background:#ffb476;box-shadow:0 0 6px 1px #ff4715;width:3px;height:7px;opacity:0;animation:floatEmber linear infinite}
+@keyframes floatEmber {0%{transform:translate(-5vw,12vh) rotate(34deg)}22%,62%{opacity:.88}100%{transform:translate(10vw,-33vh) rotate(205deg) scale(.3)}}
+@keyframes approach {to{transform:scale(1.06)}}
+@keyframes enterMenu {from{opacity:0;transform:translateX(-5vw)}}
+@keyframes glint {25%,100%{background-position:calc(100% + 200px) 0}}
+@media(max-aspect-ratio: 6/5) {
+  .title-screen {align-items:end;justify-items:center}
+  .title-art {background:url('/images/ronin-portrait.webp') center top / max(100%,72dvh) auto no-repeat;transform-origin:55% 22%}
+  .title-screen::before {background:linear-gradient(0deg,#09080c 0%,#0a080ee6 28%,#0a080e7d 46%,transparent 68%)}
+  .title-screen section {margin:0 auto max(7dvh,env(safe-area-inset-bottom));width:min(91vw,60dvh,550px)}
+  .title-screen h1 {margin:0 auto 4%;width:86%}
+  .mode-list>* {font-size:clamp(16px,4.6vw,24px);min-height:clamp(48px,7.2dvh,72px)}
+  .book-link {width:46px;height:46px;top:max(18px,env(safe-area-inset-top))}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  .mode-list>* {min-height:42px;font-size:14px}
+  .title-screen section {width:min(45vw,80vh)}
+  .book-link{height:44px;width:44px}
+}
+@media(prefers-reduced-motion:reduce){.title-screen *,.mode-list>*::before{animation:none;transition:none}}

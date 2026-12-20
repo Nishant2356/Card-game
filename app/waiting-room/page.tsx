@@ -85,7 +85,7 @@ export default function WaitingRoomPage() {
 
   return (
     <RoomStage>
-      <h1>Room lobby</h1>
+      <h1>Room <em>lobby</em></h1>
         <p className="text-white/60 text-sm mt-1">
           {isRoomFull
             ? "Both players are ready!"
@@ -124,7 +124,7 @@ export default function WaitingRoomPage() {
             return (
               <div
                 key={slot}
-                className={`flex items-center justify-between p-4 rounded-xl border transition ${
+                className={`lobby-slot flex items-center justify-between p-4 rounded-xl border transition ${
                   occupant
                     ? "bg-emerald-500/10 border-emerald-500/30"
                     : "bg-white/5 border-white/10 border-dashed"
@@ -172,8 +172,8 @@ export default function WaitingRoomPage() {
             }`}
           >
             {isRoomFull
-              ? "Proceed to Character Selection"
-              : "Waiting for Player 2 to join..."}
+              ? "Choose fighters"
+              : "Waiting for rival..."}
           </Button>
         ) : (
           <div className="text-center py-4 px-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white/70">

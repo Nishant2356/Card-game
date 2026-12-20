@@ -2,27 +2,34 @@
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import CharacterCard from "@/components/CharacterCard/page";
 import CharacterDetailsView from "@/components/modals/CharacterDetailsView";
 import { Plus, X } from "lucide-react";
 
 type Move = { name: string; type: string; power?: number; description?: string };
 
-export default function CharacterSelectionModal({ open, onClose, onConfirm, player }: any) {
+export default function CharacterSelectionModal({ open, onClose, onConfirm, player, initialTeam }: any) {
   const [selected, setSelected] = useState<any[]>([]);
   const [characters, setCharacters] = useState<any[]>([]);
   const [inspectingCharId, setInspectingCharId] = useState<number | null>(null);
   const [customMovesByCharId, setCustomMovesByCharId] = useState<Record<number, Move[]>>({});
 
+  // A rival confirming their squad can also refresh our team object. Keep the in-progress edits.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) {
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (opening) {
+      setInspectingCharId(null);
+      setSelected(initialTeam ?? []);
+      setCustomMovesByCharId(Object.fromEntries((initialTeam ?? []).map((c: {id:number; moves: Move[]}) => [c.id, c.moves])));
       fetch("/api/characters", { cache: "no-store" })
         .then((res) => res.json())
         .then((data) => setCharacters(data))
         .catch((err) => console.error("Error fetching characters:", err));
     }
-  }, [open]);
+  }, [open, initialTeam]);
 
   const toggleSelect = (id: number) => {
     setSelected((prev) => {
@@ -47,10 +54,6 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
     });
   };
 
-  const handleSelectionChange = (id: number, moves: Move[]) => {
-    setSelected((prev) => prev.map((c) => (c.id === id ? { ...c, moves } : c)));
-  };
-
   const handleSaveLoadout = (id: number, moves: Move[]) => {
     setCustomMovesByCharId((prev) => ({ ...prev, [id]: moves }));
     setSelected((prev) => prev.map((c) => (c.id === id ? { ...c, moves } : c)));
@@ -69,7 +72,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        className="!w-[95vw] !max-w-[1250px] max-h-[92vh] flex flex-col bg-gradient-to-b from-[#211b1b] via-[#171618] to-black border border-white/10 shadow-2xl rounded-3xl p-3 sm:p-6 overflow-hidden"
+        className="fighter-picker !w-[95vw] !max-w-[1250px] max-h-[92vh] flex flex-col bg-gradient-to-b from-[#211b1b] via-[#171618] to-black border border-white/10 shadow-2xl rounded-3xl p-3 sm:p-6 overflow-hidden"
       >
         {inspectingChar ? (
           <CharacterDetailsView
@@ -85,15 +88,15 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
         <>
         <DialogHeader className="shrink-0">
           <DialogTitle className="text-2xl sm:text-3xl font-extrabold text-center text-white tracking-tight">
-            Select Your Champions, <span className="text-red-400">{player}</span>
+            Choose <em>fighters</em>
           </DialogTitle>
           <p className="text-center text-white/55 mt-1 text-xs sm:text-sm">
-            Choose 4 fighters • Click a card to select • Click ↻ to flip &amp; customize moves
+            Pick four in order. Flip a card to change moves.
           </p>
         </DialogHeader>
 
         {/* Scrollable Compact Card Grid */}
-        <div className="mt-4 flex-1 overflow-y-auto px-2 py-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,195px),1fr))] gap-5 justify-items-center">
+        <div className="fighter-grid">
           {characters.map((char) => {
             const idx = selected.findIndex((c) => c.id === char.id);
             return (
@@ -105,17 +108,17 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
                 equippedMoves={customMovesByCharId[char.id]}
                 onSelect={toggleSelect}
                 onInspect={(id) => setInspectingCharId(id)}
-                onSelectionChange={(id, data) => handleSelectionChange(id, data.moves)}
+                onSelectionChange={(id, data) => handleSaveLoadout(id, data.moves)}
               />
             );
           })}
         </div>
 
         {/* Bottom Dock: Selected Team (X/4) + Confirm Team */}
-        <div className="mt-4 shrink-0 flex flex-wrap items-center justify-between gap-4 bg-white/[0.04] border border-white/10 rounded-2xl px-5 py-3">
+        <div className="squad-dock shrink-0 flex flex-wrap items-center justify-between gap-4 bg-white/[0.04] border border-white/10 rounded-2xl px-5 py-3">
           <div className="flex items-center gap-4 flex-wrap">
             <span className="text-xs sm:text-sm font-bold tracking-wider uppercase text-white/80">
-              Selected Team ({selected.length}/4)
+              Squad {selected.length}/4
             </span>
 
             <div className="flex items-center gap-2.5">
@@ -133,7 +136,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
                 }
 
                 return (
-                  <div
+                  <button type="button"
                     key={`slot-${slotIdx}`}
                     onClick={() => toggleSelect(picked.id)}
                     title={`Click to remove ${picked.name}`}
@@ -150,7 +153,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                       <X className="w-4 h-4 text-white" />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -165,7 +168,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
                 : "bg-white/10 text-white/40 cursor-not-allowed"
             }`}
           >
-            Confirm Team
+            Confirm <span className="hidden sm:inline">Team</span>
           </Button>
         </div>
         </>

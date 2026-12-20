@@ -16,10 +16,10 @@ export default function RoomEntry({ host, playerName, roomId, error, setPlayerNa
   return (
     <RoomStage navigation>
       <nav aria-label="Room options" className="room-tabs">
-        <Link href="/create-room-page" aria-current={host ? "page" : undefined}>Host a duel</Link>
-        <Link href="/join-room-page" aria-current={!host ? "page" : undefined}>Join a duel</Link>
+        <Link href="/create-room-page" aria-current={host ? "page" : undefined}>Create</Link>
+        <Link href="/join-room-page" aria-current={!host ? "page" : undefined}>Join</Link>
       </nav>
-      <h1>{host ? "Create a room" : "Join a room"}</h1>
+      <h1>{host ? <>Create <em>room</em></> : <>Join <em>room</em></>}</h1>
       <p className="room-intro">{host ? "Choose a room ID and share it with your rival." : "Enter your rival’s room ID to meet them in the lobby."}</p>
       <form onSubmit={event => { event.preventDefault(); onSubmit(); }}>
         <label htmlFor="player-name">Your name</label>

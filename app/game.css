@@ -1,0 +1,167 @@
+/* In-game menus */
+.game-room,.arena-stage,.arena-result {
+  position:relative; isolation:isolate; min-height:100dvh;
+  --flame:#ff5338;
+  --cut:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);
+}
+.arena-sparks {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.arena-sparks i {position:absolute;width:3px;height:7px;background:#ffc27b;opacity:0;box-shadow:0 0 8px 2px #ff431aa8;animation:rise-spark linear infinite}
+@keyframes rise-spark {0%{transform:translate(-6vw,20vh) rotate(30deg)}25%,55%{opacity:.8}100%{transform:translate(12vw,-38vh) rotate(210deg) scale(.4)}}
+@keyframes glimmer {0%,65%{background-position:-180px 0,0 0}100%{background-position:calc(100% + 180px) 0,0 0}}
+@keyframes breathe-art {to{transform:scale(1.055)}}
+.game-room,.preparation {overflow-x:clip;background:#0c0a0e}
+.game-room::before,.preparation::before {
+  content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background:linear-gradient(90deg,#0a090ef5,#0b080cbb 31%,transparent 74%),linear-gradient(0deg,#09080dea,transparent 26%),url('/images/crimson-arena.webp') right 36%/cover;
+  animation:breathe-art 17s ease-in-out alternate infinite;transform-origin:83% 30%;
+}
+.game-room>header {border:0;padding:0 6vw;min-height:84px}
+.game-room header a,.lineup-top a {background:#100e12c9;border:1px solid #fff4;color:#fff8ee;padding:11px 15px;font-weight:700;font-size:13px;border-radius:7px}
+.game-room header a:hover,.lineup-top a:hover {border-color:var(--flame)}
+.game-room .room-stage {min-height:calc(100dvh - 84px);padding:4vh 8vw 9vh;background:none;grid-template-columns:minmax(0,1fr)}
+.game-room .room-panel,.arena-panel,.arena-result section {
+  background:linear-gradient(124deg,#281818f2,#111015f7 54%),#0c0b10aa;
+  border:1px solid #ffd8bd47;border-top:3px solid var(--flame);box-shadow:0 20px 75px #0008;
+}
+.game-room .room-panel {width:min(100%,500px);clip-path:var(--cut);padding:clamp(24px,3.3vw,48px)}
+.room-panel h1,.lineup h1,.fighter-picker h2,.combat header h1,.arena-result h1 {
+  font-family:"Arial Black",var(--font-geist-sans),Arial,sans-serif;font-style:italic;font-weight:950;
+  text-transform:uppercase;line-height:.98;letter-spacing:-.055em;color:#fffaef;text-shadow:0 5px #0d090c;
+}
+.room-panel em,.lineup em,.combat em,.fighter-picker em {color:#ff5338}
+.room-panel .room-tabs {border:0;gap:6px;transform:skew(-10deg)}
+.room-tabs a {padding:8px 18px;border:0;background:#ffffff0f}
+.room-tabs [aria-current] {color:#fff0de;background:#a5271b;border-left:4px solid #ff8155}
+.room-panel form label {color:#e7b3a0}
+.room-input {border-left:3px solid #b94032;background:#0b090dc9}
+.room-input input {font-size:16px;min-width:0}
+.room-panel .lobby-slot {border-radius:3px;overflow-wrap:anywhere}
+.lobby-slot>span {flex:none}
+.room-panel>div>div:first-child>div:first-child {overflow-wrap:anywhere;min-width:0}
+.arena-action,.lineup-actions button,.squad-dock>button {
+  border-radius:0;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);
+  padding:12px 28px;min-height:48px;font-weight:950;font-style:italic;text-transform:uppercase;
+}
+.arena-action {
+  background:linear-gradient(105deg,transparent 30%,#ffffff5e,transparent 70%) -180px 0/145px 100% no-repeat,linear-gradient(100deg,#ff7049,#ff3926);
+  color:#180a0b;animation:glimmer 6s infinite;
+}
+.arena-action:is(:hover,:focus-visible) {background:#ff9272;transform:translateY(-2px)}
+.arena-action:disabled {opacity:.55}
+.preparation::before {background:linear-gradient(#100a11a1,#0c0b10a6 45%,#0a090eef),url('/images/duel-courtyard.webp') center/cover}
+.preparation {display:grid;place-items:center}
+.lineup {width:min(100%,960px);min-width:0;text-align:center;animation:arena-enter .5s ease-out}
+.lineup-top,.lineup-top>* ,.lineup-actions,.duel-strip,.duel-strip>div {display:flex;align-items:center;gap:12px}
+.lineup-top {justify-content:space-between;margin-bottom:clamp(20px,4vh,50px);color:#ffccba;font-weight:800}
+.lineup-top span {text-transform:uppercase;font-size:13px;letter-spacing:.1em}
+.lineup h1 {font-size:clamp(42px,7.4vw,102px);transform:rotate(-3deg);margin-bottom:clamp(26px,5vh,54px)}
+.duel-strip {justify-content:center;margin-bottom:18px;gap:0}
+.duel-strip>div {width:42%;background:linear-gradient(90deg,transparent,#77251c);padding:11px 5%;justify-content:flex-end;font-weight:850;text-transform:uppercase}
+.duel-strip>div:last-child {flex-direction:row-reverse;background:linear-gradient(90deg,#18394a,transparent)}
+.duel-strip small {font:600 11px var(--font-geist-mono),monospace;letter-spacing:.06em;color:#fff9}
+.duel-strip b {font:italic 1000 38px/1 "Arial Black",Arial,sans-serif;letter-spacing:-.09em;margin:0 -10px;position:relative;text-shadow:1px 4px #160f12;z-index:1}
+.lineup-cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.5vw,20px);margin:0 auto;width:min(100%,110vh)}
+.lineup-cards button {
+  min-width:0;position:relative;display:grid;place-items:center;aspect-ratio:.74;cursor:pointer;
+  background:repeating-linear-gradient(-50deg,#ffffff04 0 2px,transparent 2px 9px),linear-gradient(#352124c9,#100e15f5);
+  border:1px solid #ffab905e;border-bottom:4px solid var(--flame);clip-path:var(--cut);transition:transform .2s,background-color .2s;
+}
+.lineup-cards button:nth-child(n+3) {border-bottom-color:#a29897}
+.lineup-cards button:is(:hover,:focus-visible) {transform:translateY(-5px);background-color:#cf3828;border-color:#ffc4aa}
+.lineup-cards img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.lineup-cards span {position:absolute;top:0;left:0;padding:8px 15px;background:#100c10df;color:#ff856b;font-weight:900;font-style:italic}
+.lineup-cards strong {position:absolute;bottom:0;left:0;width:100%;padding:26% 4px 12%;background:linear-gradient(transparent,#0b0a0dfc);font-size:clamp(12px,1.4vw,19px);font-weight:900;font-style:italic;line-height:1.1;text-transform:uppercase}
+.lineup-cards svg {background:#ff65422b;color:#ffb9a6;border:1px solid #ff72569e;width:25%;height:auto;padding:4%;border-radius:50%}
+.lineup p {margin:20px 0;color:#e1d6d4;font-size:14px}
+.lineup-actions {justify-content:center;flex-wrap:wrap}
+.lineup-actions button {min-height:54px;font-size:16px;cursor:pointer}
+.lineup-actions .adjust-team {background:#332d32;color:#fff;border-block:1px solid #fff6}
+.lineup-actions button:only-child {width:min(100%,370px)}
+
+/* Card picker */
+[data-slot="dialog-content"].fighter-picker {
+  height:min(92dvh,970px);max-height:96dvh;gap:12px;padding:18px;
+  background:linear-gradient(165deg,#2c1618f5,#121115f7 46%),url('/images/duel-courtyard.webp') center/cover;
+}
+.fighter-picker h2 {padding-inline:26px;font-size:clamp(24px,3vw,42px)}
+.fighter-picker [data-slot=dialog-header] {gap:4px}
+.fighter-picker [data-slot=dialog-close] {padding:10px;top:7px;right:7px;background:#ffffff12;border-radius:5px}
+.fighter-grid {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:22px 14px;
+  padding:14px;overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;
+  scrollbar-color:#b64a38 #100d10;scrollbar-width:thin;overscroll-behavior:contain;
+  justify-items:center;align-content:start;
+}
+.picker-card {width:100%;max-width:195px;height:295px;min-width:0}
+.picker-card [aria-pressed=true] {outline:3px solid #ffb05d;outline-offset:1px}
+.squad-dock {margin:0;background:#0d0c11e8;border-radius:5px;padding:10px 14px}
+.squad-dock button:disabled {background:#373238;color:#beb6b8}
+.combat {background:linear-gradient(#0b09105c,#0b0910bd),url('/images/duel-courtyard.webp') center/cover fixed}
+.combat>header {padding-top:0}
+.combat .arena-panel {border-radius:4px;background:linear-gradient(135deg,#2a1215ed,#101013f2 48%);box-shadow:0 0 42px #0a0306a8}
+.combat .duel-field:not([data-domain]) {background:linear-gradient(0deg,#09091384,transparent 45%,#320b1055),url('/images/duel-courtyard.webp') center/cover}
+.combat .duel-vs {position:relative;color:#fff6e3;text-shadow:0 3px #951b12,0 0 15px #ff3d22}
+.combat .duel-vs::before,.combat .duel-vs::after {content:"";position:absolute;width:clamp(50px,15vw,175px);height:2px;top:50%;right:130%;background:linear-gradient(90deg,transparent,#ff5136)}
+.combat .duel-vs::after {left:130%;transform:rotate(180deg)}
+.combat .battle-controls>div {border-left:3px solid var(--flame);border-radius:0;background:#120d12d4}
+.combat .arena-action {min-width:min(280px,90%);gap:10px}
+.arena-result {gap:24px;background:linear-gradient(#0e080ca8,#100c10dd),url('/images/duel-courtyard.webp') center/cover}
+.arena-result section {width:min(100%,660px);clip-path:var(--cut);background:radial-gradient(ellipse at 50% 0,#ff743739,transparent 65%),#100e11ed}
+.arena-result h1 {font-size:clamp(46px,9vw,110px);transform:rotate(-4deg);color:#ffebae}
+.arena-result .trophy-seal {color:#ffe59a;border:2px solid currentColor;background:#492818;box-shadow:0 0 32px #ffa83452}
+.arena-result[data-outcome=loss] h1 {color:#ff5f4c}
+.arena-result[data-outcome=loss] .trophy-seal,.arena-result[data-outcome=draw] .trophy-seal {display:none}
+.arena-result .champion {margin:30px auto;font-size:18px}
+.arena-result .arena-action {min-width:min(270px,100%)}
+@media(max-width:680px){
+  .game-room::before {background:linear-gradient(transparent 15%,#0b080dd6 55%,#09080d 85%),url('/images/ronin-portrait.webp') center top/max(100%,70dvh) auto no-repeat;transform-origin:center 20%}
+  .game-room>header {min-height:64px;background:linear-gradient(#09090ede,transparent);padding:0 14px}
+  .game-room .arena-brand {font-size:17px}
+  .game-room header a {font-size:12px;padding:9px}
+  .game-room .room-stage {min-height:calc(100dvh - 64px);align-items:end;padding:clamp(60px,18dvh,195px) 12px 16px}
+  .game-room .room-panel {padding:22px 18px;background:linear-gradient(145deg,#231719ed,#0e0c11f7)}
+  .room-panel .room-tabs {margin-bottom:18px}
+  .room-panel .room-intro {margin-bottom:18px}
+  .lineup-top {font-size:12px}
+  .lineup-top span {font-size:11px;gap:6px}
+  .lineup-cards {grid-template-columns:repeat(2,minmax(0,1fr));max-width:min(100%,50dvh)}
+  .lineup-cards button {aspect-ratio:.97}
+  .lineup-cards strong {padding-bottom:8%}
+  .duel-strip>div {width:47%;gap:0;flex-direction:column;font-size:14px}
+  .duel-strip>div:last-child {flex-direction:column}
+  .lineup-actions {gap:6px}
+  .lineup-actions button {font-size:13px;padding-inline:16px;min-height:46px}
+  .lineup p {font-size:13px;margin:14px 0}
+  [data-slot="dialog-content"].fighter-picker {width:98vw!important;height:96dvh;padding:10px 6px;gap:6px}
+  .fighter-picker h2 {font-size:clamp(19px,6vw,28px);padding-inline:27px}
+  .fighter-picker [data-slot=dialog-header] p {font-size:11px;margin-top:2px}
+  .fighter-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;padding:10px 7px}
+  .fighter-grid .picker-card {height:clamp(258px,69vw,295px)}
+  .picker-card [title="Character details & loadout"],.picker-card [title="Flip to view abilities & moves"] {width:32px;height:32px}
+  .picker-card h3 {font-size:11px;letter-spacing:.02em}
+  .picker-card ul li {padding:6px 4px}
+  .squad-dock {padding:7px 4px;gap:4px;flex-wrap:nowrap}
+  .squad-dock>div>span {display:none}
+  .squad-dock>div>div {gap:4px}
+  .squad-dock>div>div>* {width:clamp(32px,10vw,46px);height:clamp(32px,10vw,46px);border-radius:5px}
+  .squad-dock>button {min-height:42px;padding:8px 14px;font-size:12px}
+}
+@media(max-width:500px){
+  .combat>header {gap:4px;flex-wrap:nowrap}
+  .combat header h1 {font-size:clamp(15px,4.7vw,22px);white-space:nowrap}
+  .combat .battle-controls>div {padding:4px 6px}
+  .combat .battle-controls>div>* {font-size:11px}
+  .combat .battle-controls button {padding:8px;justify-content:center}
+  .combat .arena-action {min-height:42px;padding:8px 14px;font-size:13px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .combat .duel-vs::before,.combat .duel-vs::after {display:none}
+  .combat .arena-action {min-height:34px;padding:6px 16px}
+  .fighter-picker [data-slot=dialog-header] p {display:none}
+  [data-slot="dialog-content"].fighter-picker {gap:2px;padding:6px}
+  .squad-dock {padding:4px}
+}
+@media(prefers-reduced-motion:reduce){
+  .arena-sparks {display:none}
+  .game-room::before,.preparation::before,.arena-action,.lineup {animation:none}
+}

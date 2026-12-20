@@ -1,6 +1,7 @@
 
 "use client";
 
+import { Sparks } from "@/components/ArenaFrame";
 import { DomainField, activeDomain, domainFor } from "@/components/DomainField";
 import { Menu, Shield, Swords } from "lucide-react";
 import { TargetDetails, SelectedMove, Deck, GameState, BattleLogEntry } from "../types";
@@ -653,12 +654,13 @@ export default function BattlePage() {
 
   return (
     <div className="arena-stage combat">
+      <Sparks/>
       <header className="w-full max-w-6xl mx-auto mb-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-3">
             <div className="arena-sign" aria-hidden="true"><Swords size={27}/></div>
             <div>
-              <h1 className="text-2xl text-white font-extrabold">Battle arena</h1>
+              <h1 className="text-2xl text-white font-extrabold">Battle <em>arena</em></h1>
               <p className="text-sm text-white/70">Select your moves and lock in your turn.</p>
             </div>
           </div>
@@ -666,7 +668,7 @@ export default function BattlePage() {
 
         <div className="battle-controls flex items-center gap-3">
           <div className="px-3 py-2 bg-gradient-to-r from-black/50 to-white/2 rounded-lg border border-white/5">
-            <div className="text-sm text-white font-semibold">{processingMoves ? "Resolving..." : "Simultaneous"}</div>
+            <div className="text-sm text-white font-semibold">{processingMoves ? "Resolving" : replacing ? "Replace" : hasConfirmedThisRound ? "Waiting" : "Choose"}</div>
             <div className="text-xs text-white/50">Round {round}</div>
           </div>
 

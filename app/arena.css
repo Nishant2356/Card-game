@@ -115,14 +115,6 @@
 @media(prefers-reduced-motion: reduce) {
   .room-panel,.arena-result section { animation: none; }
 }
-.squad-slots { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
-.squad-slots button {
-  min-height: 116px; display: grid; align-content: center; justify-items: center; gap: 12px;
-  border: 1px dashed #73564f; color: #cfa395; background: linear-gradient(135deg,#322726,#1d1b1d);
-  font: 11px var(--font-geist-mono),monospace; text-transform: uppercase; cursor: pointer;
-}
-.squad-slots button:hover,.squad-slots button:focus-visible { border-color: #ff8272; color: #ff9985; }
-@media(max-width: 420px) { .squad-slots { gap: 5px; } .squad-slots button { min-height: 82px; } }
 .battle-board { width: min(100%, 740px); }
 .battle-slot { position: relative; }
 .battle-formation { display: grid; justify-items: center; gap: 12px; position: relative; isolation: isolate; }
