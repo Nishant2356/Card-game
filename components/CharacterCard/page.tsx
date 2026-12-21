@@ -1,14 +1,16 @@
 "use client";
 
+import { TypeBadge } from "@/components/CombatType";
 import { useState } from "react";
 import { AiOutlineInfoCircle } from "react-icons/ai";
 import { Heart, Sword, Shield, Zap, RotateCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import MoveSelectionModal from "@/components/modals/MoveSelectionModal";
 
-type Move = { name: string; type: string; power?: number; description?: string };
+type Move = { combatType?: import("@/socket-server/src/battleEngine/combatTypes").CombatType; name: string; type: string; power?: number; description?: string };
 type Ability = { id?: string; name: string; description: string };
 type Character = {
+  combatType?: import("@/socket-server/src/battleEngine/combatTypes").CombatType;
   id: number;
   name: string;
   title: string;
@@ -151,12 +153,14 @@ export default function CharacterCard({
               )}
             </div>
 
-            {/* Top-right Sequence Number Badge (1, 2, 3, 4) when selected */}
-            {selected && selectionOrder !== undefined && (
-              <div className="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full bg-white text-black font-extrabold text-xs flex items-center justify-center shadow-[0_0_12px_rgba(255,255,255,0.9)]">
-                {selectionOrder}
-              </div>
-            )}
+            <div className="absolute top-2.5 right-2.5 z-20 flex flex-col items-center gap-1.5">
+              <TypeBadge value={character.combatType} compact />
+              {selected && selectionOrder !== undefined && (
+                <span className="w-7 h-7 rounded-full bg-white text-black font-extrabold text-xs flex items-center justify-center shadow-lg">
+                  {selectionOrder}
+                </span>
+              )}
+            </div>
 
             {/* Bottom Gradient Overlay with Name + Base Stats */}
             <div className="relative z-10 pt-10 pb-2.5 px-2.5 bg-gradient-to-t from-black/95 via-black/80 to-transparent">
@@ -269,9 +273,9 @@ export default function CharacterCard({
                   <li
                     key={idx}
                     onClick={(e) => handleMoveClick(e, idx)}
-                    className="flex items-center justify-between text-[10px] font-semibold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 cursor-pointer transition"
+                    data-combat={move.combatType} className="type-move flex items-center justify-between text-[10px] font-semibold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 cursor-pointer transition"
                   >
-                    <span className="truncate">{move.name}</span>
+                    <span><TypeBadge value={move.combatType} compact/><span>{move.name}</span></span>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <AiOutlineInfoCircle

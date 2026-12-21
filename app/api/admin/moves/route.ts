@@ -1,4 +1,5 @@
 import { parseStatusEffects } from "@/socket-server/src/battleEngine/statusEffects";
+import { parseCombatType } from "@/socket-server/src/battleEngine/combatTypes";
 import { NextResponse } from "next/server";
 import { nextId, readBackupDb, writeBackupDb } from "@/lib/localDb";
 
@@ -30,7 +31,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Each status needs a valid effectname and a numeric accuracy from 0 to 100." }, { status: 400 });
     }
 
+    const combatType = parseCombatType(body.combatType);
+    if (body.combatType && !combatType) {
+      return NextResponse.json({ error: "Unknown combat type" }, { status: 400 });
+    }
     const newMove = {
+      combatType,
       statuseffects,
       id: nextId(db.moves),
       name,

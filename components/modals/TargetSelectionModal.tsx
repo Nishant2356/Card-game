@@ -1,3 +1,5 @@
+import { TypeBadge } from "@/components/CombatType";
+import { matchup, typeBonus, typeMultiplier } from "@/socket-server/src/battleEngine/combatTypes";
 import { Character, Move, TargetDetails } from "../../app/types";
 
 interface TargetSelectionModalProps {
@@ -35,6 +37,9 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
 }) => {
   if (!targetModal) return null;
 
+  const attack = targetModal.move.combatType;
+  const user = targetModal.moveMaker.combatType;
+  const damaging = targetModal.move.power > 0 && targetModal.move.category !== "STATUS";
   const isConfirmDisabled =
     targetModal.type === "select"
       ? tempTargets.length < 1
@@ -58,7 +63,8 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="mb-3 text-xs"><TypeBadge value={attack}/> {damaging && typeBonus(attack,user)>1 && "Matching type +25%"}{!damaging && "No type damage modifier"}</div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6">
           {battlefieldCards
             .filter((c) => c.deckid !== targetModal.deckid)
             .sort(
@@ -67,6 +73,8 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
                 Number(a.player === targetModal.player)
             )
             .map((card) => {
+              const rate = matchup(attack,card.character.combatType);
+              const total = typeMultiplier(attack,user,card.character.combatType);
               const isMine = card.player === targetModal.player;
               const selected = tempTargets.some(
                 (t) =>
@@ -83,7 +91,7 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
                 <div
                   key={getUniqueKey("Target", `${card.player}-${card.deckid}`)}
                   onClick={() => toggleTempTarget(card)}
-                  className={`p-3 rounded-xl cursor-pointer border transition-all flex flex-col items-center ${sideStyle} ${
+                  className={`p-2 min-w-0 rounded-xl cursor-pointer border transition-all flex flex-col items-center ${sideStyle} ${
                     selected
                       ? "ring-2 ring-amber-400 border-amber-300 scale-[1.02]"
                       : ""
@@ -97,6 +105,11 @@ const TargetSelectionModal: React.FC<TargetSelectionModalProps> = ({
                   <div className="mt-2.5 text-white font-semibold text-sm text-center truncate w-full">
                     {card.character.name}
                   </div>
+                  <TypeBadge value={card.character.combatType}/>
+                  {damaging && <div className="multiplier text-center mt-1" data-rate={rate}>
+                    {rate>1 ? "Super effective" : rate<1 ? "Resisted" : "Neutral"}
+                    <div>{total}&times; type damage</div>
+                  </div>}
                   <div
                     className={`text-[11px] font-semibold mt-0.5 tracking-wide ${
                       isMine ? "text-emerald-300/85" : "text-rose-300/85"

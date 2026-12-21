@@ -27,8 +27,9 @@ import {
 } from "../types";
 import { abilityBattleEffects, applyAbilityResult, hasCardAbility } from "./abilities";
 import { applyEntryHazards, tickField } from "./field";
-import { SERIOUS_PUNCH, TABLE_FLIP, CONSECUTIVE_PUNCHES, needsNeutralAttack, ARCTIC_EXECUTION, canUseException, damageException, executeException, isException } from "./moveEngine";
-export { needsNeutralAttack, cloneActive, targetsFaintedFighter, substituteFailure } from "./moveEngine";
+import { TurnEffects, STONE_REPRISAL, actionCost, VOLCANIC_ROCK, SERIOUS_PUNCH, TABLE_FLIP, CONSECUTIVE_PUNCHES, needsNeutralAttack, ARCTIC_EXECUTION, canUseException, damageException, executeException, isException } from "./moveEngine";
+export { needsNeutralAttack, cloneActive, targetsFaintedFighter, hpMoveFailure, substituteFailure } from "./moveEngine";
+import { matchup } from "./combatTypes";
 import { calculateDamage, rollCritical } from "./damage";
 import { parseStatusEffects, statusTypes } from "./statusEffects";
 import { processSecondaryEffect, processAllSecondaryEffects } from "./secondaryEffects";
@@ -167,10 +168,15 @@ function sortMovesByPriorityAndSpeed(
   moves: SelectedMove[],
   allCards: BattleCard[]
 ): SelectedMove[] {
+  function priority(action: SelectedMove) {
+    if (action.actionType === "swap") return 6;
+    const actor = allCards.find(c => c.deckid === action.deckid);
+    return actor?.character.movePool?.find(m => m.id === action.move?.id)?.priority ?? action.move?.priority ?? 0;
+  }
   const tieBreak = new Map(moves.map(move => [move, Math.random()]));
   return [...moves].sort((a, b) => {
-    const prioA = a.actionType === "swap" ? 6 : (a.move?.priority ?? 0);
-    const prioB = b.actionType === "swap" ? 6 : (b.move?.priority ?? 0);
+    const prioA = priority(a);
+    const prioB = priority(b);
     if (prioB !== prioA) return prioB - prioA;
 
     const cardA = allCards.find((c) => c.deckid === a.deckid);
@@ -480,10 +486,12 @@ export function processTurn(
   }
 
   const processFaints = trackAllyFaints(p1Deck, p2Deck, log);
+  const turn = new TurnEffects();
   const switchedOut = new Set<string>();
   function switchFighter(deck: BattleCard[], slot: number, reserve: number, forced = false) {
     const leaving = deck[slot], entering = deck[reserve];
     if (!leaving || !entering || entering.currentHP <= 0 || reserve < 2) return;
+    turn.leave(leaving);
     switchedOut.add(leaving.deckid);
     leaving.crystalClone = false;
     leaving.copiedAbility = undefined;
@@ -534,9 +542,10 @@ export function processTurn(
 
     // Resolve special rules from the saved move even when the action only supplies an ID.
     const saved = attacker.character.movePool?.find(m => m.id === selection.move.id);
-    const move = saved && (!selection.move.name || isException(saved) || saved.animation ||
+    const definition = saved && (!selection.move.name || isException(saved) || saved.animation ||
       saved.statuseffects?.length || saved.id === ARCTIC_EXECUTION || saved.id === TABLE_FLIP ||
-      saved.id === CONSECUTIVE_PUNCHES || saved.id === SERIOUS_PUNCH) ? saved : selection.move;
+      (typeof saved.id === "number" && saved.id >= 43 && saved.id <= VOLCANIC_ROCK) || saved.id === CONSECUTIVE_PUNCHES || saved.id === SERIOUS_PUNCH) ? saved : selection.move;
+    const move = saved && definition !== saved ? { ...definition, combatType: saved.combatType } : definition;
     if (attacker.lockedMoveIds?.includes(move.id)) {
       log.push({ type: "miss", actorDeckid: attacker.deckid,
         message: move.name + " has already been used successfully this battle!" });
@@ -564,7 +573,18 @@ export function processTurn(
       continue;
     }
     const afterDamage = damageException(move);
-    const isDamaging = move.power > 0 && move.category !== "STATUS";
+    const enemies = attacker.player === "Player 1" ? p2Deck : p1Deck;
+    const counter = move.id === STONE_REPRISAL ? turn.reprisal(attacker, enemies) : undefined;
+    if (move.id === STONE_REPRISAL && !counter) {
+      log.push({ type: "miss", actorDeckid: attacker.deckid, message: "Stone Reprisal failed. No physical attacker to counter this turn!" });
+      continue;
+    }
+    const hpCost = actionCost(move, attacker.maxHP);
+    if (hpCost >= attacker.currentHP) {
+      log.push({ type: "miss", actorDeckid: attacker.deckid, message: "Not enough HP for Repetitive Action!" });
+      continue;
+    }
+    const isDamaging = !!counter || (move.power > 0 && move.category !== "STATUS");
     if (!repeat && attacker.crystalClone && isDamaging && !exception) {
       attacker.crystalClone = false;
       queue.unshift({ selection, repeat: true });
@@ -591,8 +611,8 @@ export function processTurn(
         usedMovesForCooldown.push({ card: attacker, moveName: move.name, cooldown: move.cooldown });
       }
     };
-    if (exception && !afterDamage) {
-      const result = executeException(attacker, { "Player 1": p1Deck, "Player 2": p2Deck }, { ...selection, move }, field, currentState.round);
+    if (exception && !afterDamage && !counter) {
+      const result = executeException(attacker, { "Player 1": p1Deck, "Player 2": p2Deck }, { ...selection, move }, field, currentState.round, turn);
       log.push(result);
       if (result.type !== "miss") onConnected();
       processFaints();
@@ -600,12 +620,21 @@ export function processTurn(
     }
     const statuses = parseStatusEffects(move.statuseffects) ?? [];
     const singleTarget = !!afterDamage || (move.targetTypes?.[0] ?? move.target?.toLowerCase()) === "single";
-    const enemies = attacker.player === "Player 1" ? p2Deck : p1Deck;
     const flipCandidates: BattleCard[] = [];
-    const targets = move.id === TABLE_FLIP
+    const aimAt = (c: BattleCard) => ({ deckid: c.deckid, character: c.character, player: c.player, targetIndex: enemies.indexOf(c) });
+    let targets = counter ? [aimAt(counter.source)] : move.id === TABLE_FLIP || move.id === VOLCANIC_ROCK
       ? enemies.slice(0, 2).flatMap((c, targetIndex) => c.currentHP > 0
         ? [{ deckid: c.deckid, character: c.character, player: c.player, targetIndex }] : [])
       : singleTarget ? selection.targets.slice(0, 1) : selection.targets;
+    if (isDamaging && !counter && targets.length === 1 && (singleTarget || move.targetTypes?.includes("select"))) {
+      const aimed = resolveTargetCard(targets[0], p1Deck, p2Deck);
+      const guard = enemies.slice(0, 2).find(c => c.currentHP > 0 && turn.guards.has(c));
+      if (guard && aimed && aimed.currentHP > 0 && aimed !== guard && aimed.player === guard.player) {
+        targets = [aimAt(guard)];
+        log.push({ type: "effect", actorDeckid: guard.deckid, targetDeckids: [guard.deckid],
+          message: guard.character.name + " intercepted the attack for " + aimed.character.name + "!" });
+      }
+    }
     announcement.targetDeckids = targets
       .map((t) => resolveTargetCard(t, p1Deck, p2Deck)?.deckid)
       .filter((id): id is string => Boolean(id));
@@ -630,6 +659,7 @@ export function processTurn(
     let anyTargetHit = false;
 
     targetLoop: for (const targetRef of targets) {
+      if (attacker.currentHP <= 0) break;
       const defender = resolveTargetCard(targetRef, p1Deck, p2Deck);
       if (!defender || defender.currentHP <= 0) continue;
 
@@ -684,11 +714,13 @@ export function processTurn(
       const hits = move.id === CONSECUTIVE_PUNCHES ? 2 + Math.floor(Math.random() * 4) : 1;
       for (let hit = 0; isDamaging && hit < hits && defender.currentHP > 0 && attacker.currentHP > 0; hit++) {
         const decoy = defender !== attacker ? defender.substituteHP ?? 0 : 0;
-        const isCrit = rollCritical(attacker);
+        const isCrit = !counter && rollCritical(attacker);
         const execution = move.id === ARCTIC_EXECUTION && defender.status === "freeze" && !decoy;
         const power = move.power * (execution ? 2 : 1);
         const strike = { ...move, power: repeat ? Math.max(1, Math.floor(power * 0.4)) : power };
-        const damage = calculateDamage(attacker, defender, strike, isCrit, spread);
+        const effectiveness = counter ? 1 : matchup(move.combatType, defender.character.combatType);
+        const feedbackText = effectiveness > 1 ? "Super effective! " : effectiveness < 1 ? "Resisted! " : "";
+        const damage = counter?.damage ?? calculateDamage(attacker, defender, strike, isCrit, spread);
         const boosted = field.weather?.caster === attacker.deckid && move.element === "ice";
         damageDealt = Math.min(decoy || defender.currentHP, boosted ? Math.floor(damage * 1.2) : damage);
 
@@ -697,7 +729,7 @@ export function processTurn(
             type: "crit",
             message: "A critical hit!",
             targetDeckids: [defender.deckid],
-            sound: "crit",
+            // The damage frame plays the critical sound in sync with the shard impact.
             delay: 900,
           });
         }
@@ -717,8 +749,8 @@ export function processTurn(
           defender.substituteHP = decoy - damageDealt;
           log.push({
             type: "effect", actorDeckid: attacker.deckid, targetDeckids: [defender.deckid],
-            sound: isCrit ? "crit" : "hit", delay: 1200,
-            message: defender.character.name + "'s substitute took " + damageDealt + " damage" +
+            effectiveness, sound: isCrit ? "crit" : "hit", delay: 1200,
+            message: feedbackText + defender.character.name + "'s substitute took " + damageDealt + " damage" +
               (defender.substituteHP ? "!" : " and broke!"),
             substituteUpdate: { deckid: defender.deckid, hp: defender.substituteHP },
           });
@@ -730,14 +762,15 @@ export function processTurn(
           continue;
         }
         defender.currentHP -= damageDealt;
+        if (move.moveType === "physical") turn.record(defender, attacker, damageDealt);
         if (move.id === TABLE_FLIP && defender.currentHP > 0) flipCandidates.push(defender);
         defender.currentStats.hp = defender.currentHP;
         log.push({
           type: "effect",
-          message: `${defender.character.name} took ${damageDealt} damage!`,
+          message: feedbackText + `${defender.character.name} took ${damageDealt} damage!`,
           actorDeckid: attacker.deckid,
           targetDeckids: [defender.deckid],
-          sound: isCrit ? "crit" : "hit",
+          effectiveness, sound: isCrit ? "crit" : "hit",
           hpUpdates: [{ deckid: defender.deckid, currentHP: defender.currentHP }],
           delay: 1200,
         });
@@ -750,7 +783,7 @@ export function processTurn(
         }
 
         // Contact ability hook (Static, Flame Body, Rough Skin, Poison Point)
-        if (move.contact && defender.currentHP > 0) {
+        if (move.contact && damageDealt > 0) {
           const contactRes = abilityBattleEffects({
             hook: "ON_CONTACT",
             card: defender,
@@ -759,6 +792,10 @@ export function processTurn(
           });
           if (contactRes.triggered) {
             log.push(...applyAbilityResult(contactRes, allCards));
+            if (attacker.currentHP <= 0) {
+              log.push({ type: "faint", targetDeckids: [attacker.deckid], sound: "faint",
+                message: attacker.character.name + " fainted!" });
+            }
           }
         }
 
@@ -907,6 +944,12 @@ export function processTurn(
 
     // Per-move SELF / PARTY_MEMBER effects & selfheal / healpartymember (run ONCE per move)
     if (anyTargetHit && attacker.currentHP > 0) {
+      if (hpCost) {
+        attacker.currentHP -= hpCost;
+        attacker.currentStats.hp = attacker.currentHP;
+        log.push({ type: "effect", actorDeckid: attacker.deckid, message: attacker.character.name + " sacrificed " + hpCost + " HP!",
+          hpUpdates: [{ deckid: attacker.deckid, currentHP: attacker.currentHP }] });
+      }
       if (healAmount > 0 && roles.includes("selfheal")) {
         const prevHP = attacker.currentHP;
         attacker.currentHP = Math.min(attacker.maxHP, attacker.currentHP + healAmount);

@@ -8,7 +8,7 @@ export const metadata = { title: "Field Guide | Anime Clash" };
 
 export default function GuidePage() {
   const roster = getRosterCharacters().map(fighter => ({
-    name: fighter.name, image: fighter.image, stats: fighter.stats,
+    combatType: fighter.combatType, name: fighter.name, image: fighter.image, stats: fighter.stats,
     color: fighter.theme?.primaryColor ?? "#ff583d",
     abilities: fighter.abilities.map((a: { id: string; name: string; description: string }) => ({
       name: a.name,
@@ -16,7 +16,7 @@ export default function GuidePage() {
         a.description || getAbilityDefinition(a.id)?.description || "",
     })),
     moves: fighter.movePool.map((m: Move) => ({
-      name: m.name, description: m.description, accuracy: m.accuracy, power: m.power,
+      combatType: m.combatType, name: m.name, description: m.description, accuracy: m.accuracy, power: m.power,
       type: m.power ? m.moveType : "support", cooldown: m.cooldown ?? 0, target: m.targetTypes?.join(" / ") ?? m.target,
     })),
   }));

@@ -134,6 +134,7 @@ export type MoveTarget =
  * Each effect carries its own chance, type, and target — no ambiguity.
  */
 export type Move = {
+  combatType?: import("../../socket-server/src/battleEngine/combatTypes").CombatType;
   id: number | "swap";
   name: string;
 
@@ -241,6 +242,7 @@ export type BaseStats = {
  * Existing code using `character.stats` continues to work.
  */
 export type Character = {
+  combatType?: import("../../socket-server/src/battleEngine/combatTypes").CombatType;
   id: number;
   name: string;
   title: string;
@@ -411,6 +413,7 @@ export type BattleLogSound =
 export type FieldAnimation = { name: string; until: number };
 
 export type BattleLogEntry = {
+  effectiveness?: number;
   fieldAnimation?: FieldAnimation;
   statusUpdate?: { deckid: string; status: StatusCondition };
   substituteUpdate?: { deckid: string; hp: number };

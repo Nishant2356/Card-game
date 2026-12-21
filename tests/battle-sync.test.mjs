@@ -77,6 +77,9 @@ test("both players resolve one round despite delayed, repeated and interrupted d
   const [resumed] = await synced;
   assert.deepEqual(resumed.state, hostResult.state);
   assert.equal(resumed.playback.startsAt, hostResult.playback.startsAt);
+  assert.deepEqual(resumed.history, []);
+  assert.ok(resumed.playback.log.every(e => e.delay >= 1250));
+  assert.equal(resumed.playback.endsAt - resumed.playback.startsAt, resumed.playback.log.reduce((sum, e) => sum + e.delay, 0));
   await delay(Math.max(0, hostResult.playback.endsAt - Date.now()) + 20);
 
   const stale = once(host, "battleState");
@@ -84,6 +87,8 @@ test("both players resolve one round despite delayed, repeated and interrupted d
   const [ignored] = await stale;
   assert.equal(ignored.state.round, 2);
   assert.equal(ignored.playback, undefined);
+  assert.deepEqual(ignored.history.map(e => e.message), resumed.playback.log.map(e => e.message));
+  assert.ok(ignored.history.every(e => e.round === 1 && !e.deckUpdates && !e.hpUpdates));
   assert.equal(ignored.confirmed["Player 1"], false);
 
   const next = Promise.all(clients.map(c => once(c, "battleState")));

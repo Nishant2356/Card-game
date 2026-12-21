@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { LastBattle } from "@/components/BattleJournal";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -20,6 +21,7 @@ function Result() {
         <h1>{solo ? winner === "Player 1" ? "Victory" : winner === "Player 2" ? "Defeat" : "Draw" : winner ? "Winner" : "Draw"}</h1>
         <p className="champion">{solo ? winner === "Player 1" ? "You defeated the Arena Bot." : winner === "Player 2" ? "Arena Bot won the duel." : "Both squads fell." : winner ? <><strong>{winner}</strong> wins the duel.</> : "The duel has ended."}</p>
         <Link className="arena-action" href={solo ? "/solo" : "/"}>Play again <ArrowRight size={17}/></Link>
+        <LastBattle/>
         {solo && <Link className="block mt-5 underline" href="/">Back to arena</Link>}
       </section>
     </main>

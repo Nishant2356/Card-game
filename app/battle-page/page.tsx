@@ -1,6 +1,9 @@
 
 "use client";
 
+import { BattleJournal, LiveNotice, saveBattle } from "@/components/BattleJournal";
+import { createBattleAudio } from "@/lib/battleEngine/battleAudio";
+import { battleNote, eventDuration, type BattleNote } from "@/socket-server/src/battleEngine/playback";
 import { Sparks } from "@/components/ArenaFrame";
 import { DomainField, activeDomain, domainFor } from "@/components/DomainField";
 import { Menu, Shield, Swords } from "lucide-react";
@@ -49,21 +52,16 @@ function SubstituteBadge({ card }: { card: Deck }) {
   );
 }
 
-function playBattleSfx(entry: BattleLogEntry, includeMoveClips: boolean) {
-  const src = entry.sound
-    ? `/sounds/battle/${entry.sound}.wav`
-    : includeMoveClips && entry.moveSound
-      ? `/sounds/moves/${encodeURIComponent(entry.moveSound)}`
-      : null;
-  if (!src) return;
-  const audio = new Audio(src);
-  audio.volume = 0.75;
-  void audio.play().catch(() => {
-    // A blocked or missing clip must not interrupt turn resolution.
-  });
-}
-
 export default function BattlePage() {
+  const [audio] = useState(createBattleAudio);
+  const journal = useRef<BattleNote[]>([]);
+  const [awaitingFrame, setAwaitingFrame] = useState(false);
+  const [notes, setNotes] = useState<BattleNote[]>([]);
+  function record(entries: BattleNote[]) {
+    journal.current = entries;
+    setNotes(entries);
+  }
+  useEffect(() => () => audio.stop(), [audio]);
   const shardCanvas = useRef<HTMLCanvasElement>(null);
   const cancelStrike = useRef<ReturnType<typeof queueStrike>>(undefined);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -458,6 +456,7 @@ export default function BattlePage() {
     setProcessingMoves(false);
     setGlowingCards({ moveMaker: null, targets: [] });
     if (state.phase === "GAME_OVER") {
+      saveBattle(journal.current);
       const result = new URLSearchParams();
       if (solo) result.set("mode", "solo");
       if (state.winner) result.set("winner", state.winner);
@@ -481,6 +480,7 @@ export default function BattlePage() {
     setDeckOpen(false);
     setProcessingMoves(true);
     let index = 0;
+    const eventRound = offlineState.current?.round ?? 1;
     const next = () => {
       const entry = log[index++];
       if (!entry) {
@@ -492,10 +492,11 @@ export default function BattlePage() {
       }
       setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
       applyFrame(entry);
-      playBattleSfx(entry, solo);
-      toast(entry.message, { id: "battle-event", duration: entry.delay ?? 1100 });
-      cancelStrike.current = queueStrike(shardCanvas.current, log[index], entry.delay ?? 1100) ?? cancelStrike.current;
-      offlineTimer.current = setTimeout(next, entry.delay ?? 1100);
+      const delay = eventDuration(entry);
+      audio.play(entry);
+      record([...journal.current, battleNote(entry, eventRound)]);
+      cancelStrike.current = queueStrike(shardCanvas.current, log[index], delay) ?? cancelStrike.current;
+      offlineTimer.current = setTimeout(next, delay);
     };
     next();
   };
@@ -564,6 +565,7 @@ export default function BattlePage() {
     const receive = (packet: {
       roomId: string;
       state: GameState;
+      history?: BattleNote[];
       playback?: { before: GameState; startsAt: number; endsAt: number; log: BattleLogEntry[] };
       confirmed: Record<"Player 1" | "Player 2", boolean>;
       serverTime: number;
@@ -585,11 +587,17 @@ export default function BattlePage() {
         setSwapSelectorOpen(false);
       }
       receivedRound = state.round;
+      const previous = packet.history ?? [];
+      const timeline = playback
+        ? previous.concat(playback.log.map(entry => battleNote(entry, playback.before.round)))
+        : previous;
       const finish = () => {
+        record(timeline);
         playingSince = undefined;
         setReplacing(state.phase === "REPLACING");
         applyState(state);
         if (state.phase === "GAME_OVER") {
+          saveBattle(timeline);
           const query = state.winner ? "?winner=" + encodeURIComponent(names[state.winner] || state.winner) : "";
           router.push("/winner-page" + query);
         }
@@ -606,6 +614,8 @@ export default function BattlePage() {
       setReplacing(false);
       setDeckOpen(false);
       setProcessingMoves(true);
+      record(previous);
+      setAwaitingFrame(true);
       applyState(playback.before);
       let index = 0;
       let due = playback.startsAt;
@@ -618,9 +628,10 @@ export default function BattlePage() {
           due += entry.delay ?? 1100;
           if (due > time) {
             setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
-            playBattleSfx(entry, false);
+            setAwaitingFrame(false);
+            audio.play(entry);
             cancelStrike.current = queueStrike(shardCanvas.current, playback.log[index], due - time) ?? cancelStrike.current;
-            toast(entry.message, { id: "battle-event", duration: due - time, style: { background: "#111827", color: "#fff" } });
+            record(timeline.slice(0, previous.length + index));
           }
         }
         timer = setTimeout(tick, Math.max(0, due - now()));
@@ -640,7 +651,6 @@ export default function BattlePage() {
     return () => {
       clearTimeout(timer);
       cancelStrike.current?.();
-      toast.dismiss("battle-event");
       socket.off("battleUnavailable", unavailable);
       socket.off("playerLeft", playerLeft);
       socket.off("connect", sync);
@@ -649,7 +659,7 @@ export default function BattlePage() {
       socket.off("battleState", receive);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [socket, myRoomId, mapPlayer, router]);
+  }, [socket, myRoomId, mapPlayer, router, audio]);
 
 
   return (
@@ -672,6 +682,7 @@ export default function BattlePage() {
             <div className="text-xs text-white/50">Round {round}</div>
           </div>
 
+          <BattleJournal notes={notes}/>
           <button type="button" className="deck-trigger" aria-label="Open your deck" aria-haspopup="dialog" aria-expanded={deckOpen} disabled={!mapPlayer || replacing || processingMoves} onClick={() => setDeckOpen(true)}><Menu size={19}/><span>Deck</span></button>
           <button
             onClick={toggleMusic}
@@ -779,7 +790,7 @@ export default function BattlePage() {
               </div>
             </div>
 
-            {!processingMoves && (
+            {processingMoves ? <LiveNotice notes={awaitingFrame ? [] : notes}/> : (
               <div className="mt-5 flex items-center justify-center">
                 {replacing ? (
                   <p role="status" className="py-2 text-sm text-white/80">
@@ -836,7 +847,7 @@ export default function BattlePage() {
         handleTargetConfirm={handleTargetConfirm}
         getUniqueKey={getUniqueKey}
       />
-      <Toaster position="top-center" />
+      <Toaster position="bottom-center" />
     </div>
   );
 }

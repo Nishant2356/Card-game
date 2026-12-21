@@ -3,9 +3,10 @@
 // Mirrors Cmd_damagecalc + Cmd_critcalc in pokeemerald (src/battle_script_commands.c)
 // =============================================================================
 
+import { typeMultiplier } from "./combatTypes";
 import { BattleCard, Move } from "../types";
 import { hasCardAbility } from "./abilities";
-import { SERIOUS_PUNCH } from "./moveEngine";
+import { ARCS_OF_JUSTICE, SERIOUS_PUNCH } from "./moveEngine";
 import { BATTLE_LEVEL, getStatValue } from "./statStages";
 
 export type DamageCalculationResult = {
@@ -42,9 +43,10 @@ export function calculateDamage(
   const offense = attacker.character.baseStats ?? attacker.character.stats!;
   const defense = defender.character.baseStats ?? defender.character.stats!;
   const special = move.moveType === "special";
-  const attackBase = special ? offense.spAttack ?? offense.attack : offense.attack;
+  const press = move.id === ARCS_OF_JUSTICE;
+  const attackBase = press ? offense.defense : special ? offense.spAttack ?? offense.attack : offense.attack;
   const defenseBase = special ? defense.spDefense ?? defense.defense : defense.defense;
-  const attackStage = special ? attacker.statStages.spAttack ?? 0 : attacker.statStages.attack;
+  const attackStage = press ? attacker.statStages.defense : special ? attacker.statStages.spAttack ?? 0 : attacker.statStages.attack;
   const defenseStage = special ? defender.statStages.spDefense ?? 0 : defender.statStages.defense;
   const atk = getStatValue(attackBase, isCritical ? Math.max(0, attackStage) : attackStage);
   const def = getStatValue(defenseBase, (isCritical || move.id === SERIOUS_PUNCH) ? Math.min(0, defenseStage) : defenseStage);
@@ -59,5 +61,6 @@ export function calculateDamage(
   damage = (damage + 2) * (isCritical ? 2 : 1);
   damage = Math.floor(damage * roll / 100);
   if (move.contact && hasCardAbility(defender, "limitless")) damage = Math.floor(damage / 5);
-  return Math.max(1, damage);
+  const multiplier = typeMultiplier(move.combatType, attacker.character.combatType, defender.character.combatType);
+  return Math.max(1, Math.floor(damage * multiplier));
 }

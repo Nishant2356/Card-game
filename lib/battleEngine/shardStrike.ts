@@ -37,13 +37,15 @@ export function queueStrike(canvas: HTMLCanvasElement | null, next: BattleLogEnt
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.ceil(bounds.width * dpr);
     canvas.height = Math.ceil(bounds.height * dpr);
-    const size = Math.min(a.width, b.width, distance * 0.74, 215) * (cue.critical ? 1.22 : 1);
+    const affinity = next?.effectiveness ?? 1;
+    const intensity = affinity > 1 ? 1.24 : affinity < 1 ? .76 : 1;
+    const size = intensity * Math.min(a.width, b.width, distance * 0.74, 215) * (cue.critical ? 1.22 : 1);
     const light = from.dataset.light || "#66ccff";
     const dark = from.dataset.dark || "#003366";
-    const edge = from.dataset.edge || light;
+    const edge = affinity > 1 ? "#ffda62" : from.dataset.edge || light;
     const glow = from.dataset.glow || light;
     const angle = Math.atan2(dy, dx);
-    const count = cue.critical ? 32 : 19;
+    const count = Math.round(intensity * (cue.critical ? 32 : 19));
     const clear = () => ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const draw = (now: number) => {

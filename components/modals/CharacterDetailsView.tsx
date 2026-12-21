@@ -1,10 +1,12 @@
 "use client";
 
+import { TypeBadge, TypeMatchups } from "@/components/CombatType";
 import React, { useState } from "react";
 import { ArrowLeft, Heart, Shield, Sparkles, Sword, Zap, AlertCircle, RotateCcw, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type MoveItem = {
+  combatType?: import("@/socket-server/src/battleEngine/combatTypes").CombatType;
   moveType?: string;
   target?: string;
   targetTypes?: string[];
@@ -23,6 +25,7 @@ type AbilityItem = {
 };
 
 type CharacterItem = {
+  combatType?: import("@/socket-server/src/battleEngine/combatTypes").CombatType;
   id: number;
   name: string;
   title: string;
@@ -136,6 +139,7 @@ export default function CharacterDetailsView({
             <h2 className="text-2xl font-black uppercase tracking-tight text-white">
               {character.name}
             </h2>
+            <TypeMatchups value={character.combatType}/>
             <p className="text-xs text-red-300 font-semibold mt-0.5">
               {character.title} • {character.universe}
             </p>
@@ -302,7 +306,7 @@ export default function CharacterDetailsView({
                     }`}
                   >
                     <div className="min-w-0 pr-2">
-                      <div className="text-xs font-bold text-white truncate">{m.name}</div>
+                      <div className="text-xs font-bold text-white truncate"><TypeBadge value={m.combatType} compact/> {m.name}</div>
                       <div className="text-[10px] text-white/60">
                         {m.moveType || m.type} • Pwr {m.power ?? 0} • Acc {m.accuracy ?? 100}%
                         {(m.cooldown ?? 0) > 0 ? ` • CD ${m.cooldown}t` : ""}
@@ -340,7 +344,7 @@ export default function CharacterDetailsView({
                       className="flex items-center justify-between p-2 rounded-xl bg-white/[0.03] hover:bg-white/10 border border-white/10 cursor-pointer transition"
                     >
                       <div className="min-w-0 pr-2">
-                        <div className="text-xs font-semibold text-white/90 truncate">{m.name}</div>
+                        <div className="text-xs font-semibold text-white/90 truncate"><TypeBadge value={m.combatType} compact/> {m.name}</div>
                         <div className="text-[10px] text-white/50">
                           {m.moveType || m.type} • Pwr {m.power ?? 0}
                         </div>
@@ -368,7 +372,7 @@ export default function CharacterDetailsView({
             <div className="p-3 rounded-xl bg-black/55 border border-amber-400/30 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
-                  <AlertCircle className="w-3.5 h-3.5" /> {inspectedMove.name}
+                  <AlertCircle className="w-3.5 h-3.5" /> <TypeBadge value={inspectedMove.combatType}/> {inspectedMove.name}
                 </span>
                 <span className="text-[10px] text-white/55 uppercase">
                   {inspectedMove.target || inspectedMove.targetTypes?.[0] || "single"}

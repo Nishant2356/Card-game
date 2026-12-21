@@ -10,6 +10,8 @@ import {
   triggerBattleStartSwitchIns,
 } from "./src/battleEngine/engine";
 
+import { battleNote, eventDuration, type BattleNote } from "./src/battleEngine/playback";
+
 interface Player {
   id: string;
   name: string;
@@ -21,6 +23,7 @@ interface Room {
   roomPlayers: PlayerType[];
   teams: { player: PlayerType; characters: Character[] }[];
   state: GameState;
+  history?: BattleNote[];
   playback?: {
     before: GameState;
     log: BattleLogEntry[];
@@ -153,10 +156,13 @@ io.on("connection", (socket: Socket) => {
 
   function sendState(roomId: string, room: Room, broadcast = false) {
     const now = Date.now();
+    const active = room.playback && room.playback.endsAt > now ? room.playback : undefined;
     const packet = {
       roomId,
       state: room.state,
-      playback: room.playback && room.playback.endsAt > now ? room.playback : undefined,
+      playback: active,
+      // Active events enter the visible journal only as their frames play.
+      history: active ? room.history?.slice(0, -active.log.length) : room.history,
       confirmed: {
         "Player 1": !!room.pendingMoves["Player 1"] || !!room.replacements["Player 1"],
         "Player 2": !!room.pendingMoves["Player 2"] || !!room.replacements["Player 2"],
@@ -169,8 +175,10 @@ io.on("connection", (socket: Socket) => {
 
   function publish(roomId: string, room: Room, before: GameState, result: ReturnType<typeof processTurn>) {
     const startsAt = Date.now() + 300;
-    const endsAt = startsAt + result.log.reduce((ms, event) => ms + (event.delay ?? 1100), 0);
-    room.playback = result.log.length ? { before, log: result.log, startsAt, endsAt } : undefined;
+    const log = result.log.map(event => ({ ...event, delay: eventDuration(event) }));
+    const endsAt = startsAt + log.reduce((ms, event) => ms + event.delay, 0);
+    (room.history ??= []).push(...log.map(event => battleNote(event, before.round)));
+    room.playback = log.length ? { before, log, startsAt, endsAt } : undefined;
     room.state = { ...result.newState, log: [] };
     sendState(roomId, room, true);
   }

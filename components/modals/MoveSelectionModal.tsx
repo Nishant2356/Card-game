@@ -1,11 +1,12 @@
 "use client";
 
+import { TypeBadge } from "@/components/CombatType";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Info } from "lucide-react";
 
-type Move = { name: string; type: string; power?: number; description?: string };
+type Move = { combatType?: import("@/socket-server/src/battleEngine/combatTypes").CombatType; name: string; type: string; power?: number; description?: string };
 
 export default function MoveSelectionModal({
   open,
@@ -35,11 +36,11 @@ export default function MoveSelectionModal({
           {movePool.map((move, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-between p-2 rounded-lg border border-white/15 hover:bg-white/5 transition"
+              data-combat={move.combatType} className="type-move flex items-center justify-between p-2 rounded-lg border border-white/15 hover:bg-white/5 transition"
             >
               <div>
                 <div className="font-bold">{move.name}</div>
-                <div className="text-sm text-white/65">{move.type}</div>
+                <div className="text-sm text-white/65"><TypeBadge value={move.combatType}/> {move.type}</div>
               </div>
               <div className="flex items-center gap-2">
                 {move.power !== undefined && (

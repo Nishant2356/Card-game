@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "./arena.css";
 @import "./game.css";
+@import "./types.css";
 
 @custom-variant dark (&:is(.dark *));
 

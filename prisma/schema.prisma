@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Character {
+  combatType String?
   id          Int      @id @default(autoincrement())
   name        String
   title       String
@@ -26,6 +27,7 @@ model Character {
 }
 
 model Move {
+  combatType String?
   id                 String    @id @default(cuid())
   name               String
 

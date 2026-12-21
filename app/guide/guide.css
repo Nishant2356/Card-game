@@ -64,3 +64,15 @@
   .manual button,.manual .primary {padding:10px;font-size:13px}
   .manual .profile p {font-size:12px}
 }
+
+.manual .type-table {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:12px 4px}
+.manual .type-row {display:contents}
+.manual .type-row>span {justify-self:start}
+.manual .type-table button {padding:2px;border:0;background:transparent;min-height:32px}
+.manual .type-table button:hover {background:#ffffff16}
+.manual .options button:has(.type-badge) {padding:6px}
+.manual .practice select {margin:8px 0}
+@media(max-width:450px){
+  .manual .type-table .type-badge {font-size:8px;padding:3px 1px;gap:2px}
+  .manual .type-table small {font-size:9px}
+}

@@ -1,3 +1,4 @@
+import { parseCombatType } from "../socket-server/src/battleEngine/combatTypes";
 import { battleStats } from "../socket-server/src/battleEngine/statStages";
 // =============================================================================
 // LOCAL JSON DATA SOURCE — Fast zero-DB testing layer backed by prisma/backup-db.json
@@ -63,6 +64,8 @@ export function getRosterCharacters() {
   const moves = new Map(db.moves.map(move => [move.id, moveDetails(move)]));
   return db.characters.map(character => ({
     ...character,
+    image: character.image?.trim() || "/images/duel-courtyard.webp",
+    combatType: parseCombatType(character.combatType),
     movePool: character.movePool.map(({ id }: Reference) => {
       const move = moves.get(id);
       return { ...move, type: move.moveType };
@@ -123,6 +126,7 @@ function moveDetails(m: any) {
   const moveEffects = override?.moveEffects ?? m.moveEffects;
   return {
     ...m,
+    combatType: parseCombatType(m.combatType),
     ...(override ?? {}),
     affectedStats: m.affectedStats as { stat: string; stage?: number; amount?: number }[],
     affectedStats2: m.affectedStats2 as { stat: string; stage?: number; amount?: number }[],

@@ -49,7 +49,8 @@
         "borderColor": "cyan",
         "primaryColor": "#66ccff",
         "secondaryColor": "#003366"
-      }
+      },
+      "combatType": "Dominion"
     },
     {
       "id": 2,
@@ -96,7 +97,8 @@
         "borderColor": "#dc2626",
         "primaryColor": "#ef4444",
         "secondaryColor": "#450a0a"
-      }
+      },
+      "combatType": "Chaos"
     },
     {
       "id": 3,
@@ -149,7 +151,8 @@
         "secondaryColor": "#003366"
       },
       "createdAt": "2025-08-05T17:56:15.923Z",
-      "updatedAt": "2025-08-05T17:56:15.923Z"
+      "updatedAt": "2025-08-05T17:56:15.923Z",
+      "combatType": "Instinct"
     },
     {
       "id": 4,
@@ -203,7 +206,8 @@
         "secondaryColor": "#0033cc"
       },
       "createdAt": "2025-08-05T17:56:15.923Z",
-      "updatedAt": "2025-08-05T17:56:15.923Z"
+      "updatedAt": "2025-08-05T17:56:15.923Z",
+      "combatType": "Psyche"
     },
     {
       "id": 5,
@@ -252,7 +256,8 @@
         "secondaryColor": "#660000"
       },
       "createdAt": "2025-08-05T18:12:25.866Z",
-      "updatedAt": "2025-08-05T18:12:25.866Z"
+      "updatedAt": "2025-08-05T18:12:25.866Z",
+      "combatType": "Dominion"
     },
     {
       "id": 6,
@@ -301,7 +306,8 @@
         "secondaryColor": "#152b54"
       },
       "createdAt": "2025-08-05T18:12:25.866Z",
-      "updatedAt": "2025-08-05T18:12:25.866Z"
+      "updatedAt": "2025-08-05T18:12:25.866Z",
+      "combatType": "Resolve"
     },
     {
       "id": 7,
@@ -350,7 +356,8 @@
         "secondaryColor": "#bc182e"
       },
       "createdAt": "2025-08-05T18:12:25.866Z",
-      "updatedAt": "2025-08-05T18:12:25.866Z"
+      "updatedAt": "2025-08-05T18:12:25.866Z",
+      "combatType": "Resolve"
     },
     {
       "id": 8,
@@ -407,7 +414,8 @@
         "secondaryColor": "#8861db"
       },
       "createdAt": "2025-08-05T18:12:25.866Z",
-      "updatedAt": "2025-08-05T18:12:25.866Z"
+      "updatedAt": "2025-08-05T18:12:25.866Z",
+      "combatType": "Psyche"
     },
     {
       "id": 9,
@@ -456,7 +464,66 @@
         "glowColor": "rgba(255, 173, 35, 0.75)"
       },
       "createdAt": "2026-12-20T19:45:47.353Z",
-      "updatedAt": "2026-12-20T19:45:47.353Z"
+      "updatedAt": "2026-12-20T19:45:47.353Z",
+      "combatType": "Might"
+    },
+    {
+      "id": 10,
+      "name": "Gyomei Himejima",
+      "title": "Gentle Giant",
+      "universe": "Anime Clash",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSX5FhZOyi93uVzJSfdWneRouFbLi-vXQdxYf6CVgpRlbJp3n8brG5tdJni&s=10",
+      "description": "Stone Hashira of the Demon Slayer Corps in Demon Slayer: Kimetsu no Yaiba — widely regarded as the Corps' strongest fighter and a deeply pious gentle giant",
+      "stats": {
+        "hp": 140,
+        "attack": 135,
+        "defense": 160,
+        "spAttack": 40,
+        "spDefense": 120,
+        "speed": 65
+      },
+      "movePool": [
+        {
+          "id": 43,
+          "name": "Stone Skin"
+        },
+        {
+          "id": 47,
+          "name": "Arcs of Justice"
+        },
+        {
+          "id": 44,
+          "name": "Prayer of Protection"
+        },
+        {
+          "id": 48,
+          "name": "Volcanic Rock"
+        },
+        {
+          "id": 45,
+          "name": "Stone Reprisal"
+        },
+        {
+          "id": 46,
+          "name": "Repetitive Action"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "rough_body",
+          "name": "Rough Body",
+          "description": "Each direct contact hit costs the attacker 1/8 of its maximum HP, even on a knockout."
+        }
+      ],
+      "theme": {
+        "primaryColor": "#52B788",
+        "secondaryColor": "#60452F",
+        "borderColor": "#E7C873",
+        "glowColor": "rgba(82, 183, 136, 0.75)"
+      },
+      "createdAt": "2026-12-21T18:02:57.548Z",
+      "updatedAt": "2026-12-21T18:02:57.548Z",
+      "combatType": "Divine"
     }
   ],
   "moves": [
@@ -494,7 +561,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Instinct"
     },
     {
       "id": 2,
@@ -530,7 +598,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Technique"
     },
     {
       "id": 3,
@@ -570,7 +639,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Chaos"
     },
     {
       "id": 4,
@@ -610,7 +680,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Might"
     },
     {
       "id": 5,
@@ -659,7 +730,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 3,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Dominion"
     },
     {
       "id": 6,
@@ -700,7 +772,8 @@
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 2,
       "statuseffects": [],
-      "category": "EXCEPTION"
+      "category": "EXCEPTION",
+      "combatType": "Dominion"
     },
     {
       "id": 7,
@@ -740,7 +813,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Might"
     },
     {
       "id": 8,
@@ -776,7 +850,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Chaos"
     },
     {
       "id": 9,
@@ -824,7 +899,8 @@
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 2,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Dominion"
     },
     {
       "id": 10,
@@ -860,7 +936,8 @@
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Psyche"
     },
     {
       "id": 11,
@@ -900,7 +977,8 @@
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Chaos"
     },
     {
       "id": 12,
@@ -942,7 +1020,8 @@
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Resolve"
     },
     {
       "id": 13,
@@ -981,7 +1060,8 @@
       "createdAt": "2025-08-06T14:47:36.665Z",
       "updatedAt": "2025-08-06T14:47:36.665Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Technique"
     },
     {
       "id": 14,
@@ -1017,7 +1097,8 @@
       "createdAt": "2025-08-06T14:14:53.766Z",
       "updatedAt": "2025-08-06T14:14:53.766Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Instinct"
     },
     {
       "id": 15,
@@ -1071,7 +1152,8 @@
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 3,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Psyche"
     },
     {
       "id": 16,
@@ -1102,7 +1184,8 @@
       "createdAt": "2025-08-06T15:17:30.492Z",
       "updatedAt": "2025-08-06T15:17:30.492Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Technique"
     },
     {
       "id": 17,
@@ -1138,7 +1221,8 @@
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Divine"
     },
     {
       "id": 18,
@@ -1185,7 +1269,8 @@
       "createdAt": "2025-08-06T13:59:51.622Z",
       "updatedAt": "2025-08-06T13:59:51.622Z",
       "cooldown": 2,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Instinct"
     },
     {
       "id": 19,
@@ -1221,7 +1306,8 @@
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Might"
     },
     {
       "id": 20,
@@ -1257,7 +1343,8 @@
       "createdAt": "2025-08-06T14:03:58.813Z",
       "updatedAt": "2025-08-06T14:03:58.813Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Instinct"
     },
     {
       "id": 21,
@@ -1294,7 +1381,8 @@
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Dominion"
     },
     {
       "id": 22,
@@ -1336,7 +1424,8 @@
       ],
       "description": "Choose one or more fighters. On a hit, lower that fighter's Attack by 1 stage until they switch out. 95% accuracy per target. 1-turn cooldown.",
       "cooldown": 1,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Dominion"
     },
     {
       "id": 23,
@@ -1378,7 +1467,8 @@
       ],
       "description": "Raise your evasion by 1 stage until you switch out. At neutral stages, a move with 100 accuracy now has a 75% chance to hit you. 95% accuracy.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Psyche"
     },
     {
       "id": 24,
@@ -1413,7 +1503,8 @@
       ],
       "description": "Rush one target with a dagger strike. Deals physical damage on contact. 80 power, 100% accuracy.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Technique"
     },
     {
       "id": 25,
@@ -1448,7 +1539,8 @@
       ],
       "description": "Slash two targets for special damage. Each takes less damage when you target both enemies. 70 power, 100% accuracy per target.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Chaos"
     },
     {
       "id": 26,
@@ -1490,7 +1582,8 @@
       ],
       "description": "Create shadow clones to raise your Evasion by 1 stage until you switch out. 95% accuracy.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Technique"
     },
     {
       "id": 27,
@@ -1525,7 +1618,8 @@
       ],
       "description": "Hit one target with a spinning ball of chakra. Deals special damage without making contact. 90 power, 100% accuracy.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Resolve"
     },
     {
       "id": 28,
@@ -1565,7 +1659,8 @@
       ],
       "description": "Raise your Special Attack by 2 stages until you switch out. This makes Rasengan hit harder. 100% accuracy. 2-turn cooldown.",
       "cooldown": 2,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Instinct"
     },
     {
       "id": 29,
@@ -1600,7 +1695,8 @@
       ],
       "description": "Spend 25% of max HP, rounded down, to create a decoy with that much HP. It blocks direct hits and targeted debuffs until it breaks or you switch out. You need more HP than the cost. 5-turn cooldown.",
       "cooldown": 5,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Technique"
     },
     {
       "id": 30,
@@ -1635,7 +1731,8 @@
       ],
       "description": "Stretch your arm to punch one target. Deals physical damage and makes contact. 80 power, 100% accuracy.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Resolve"
     },
     {
       "id": 31,
@@ -1670,7 +1767,8 @@
       ],
       "description": "Strike two targets with a two-handed physical attack. Damage per target drops when you target both enemies. 70 power, 100% accuracy per target.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Might"
     },
     {
       "id": 32,
@@ -1705,7 +1803,8 @@
       ],
       "description": "Slam one target with a giant fist. This physical contact attack hits harder than Gum-Gum Pistol but can miss more often. 110 power, 80% accuracy.",
       "cooldown": 0,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Resolve"
     },
     {
       "id": 33,
@@ -1745,7 +1844,8 @@
       ],
       "description": "Raise your Defense by 2 stages until you switch out, reducing damage from physical attacks. 100% accuracy. 2-turn cooldown.",
       "cooldown": 2,
-      "statuseffects": []
+      "statuseffects": [],
+      "combatType": "Might"
     },
     {
       "id": 34,
@@ -1785,7 +1885,8 @@
           "effectname": "freeze",
           "accuracy": 100
         }
-      ]
+      ],
+      "combatType": "Psyche"
     },
     {
       "id": 35,
@@ -1823,7 +1924,8 @@
       "statuseffects": [],
       "category": "EXCEPTION",
       "target": "SELF",
-      "element": "ice"
+      "element": "ice",
+      "combatType": "Dominion"
     },
     {
       "id": 36,
@@ -1861,7 +1963,8 @@
       "statuseffects": [],
       "category": "DAMAGE",
       "target": "SINGLE",
-      "element": "ice"
+      "element": "ice",
+      "combatType": "Technique"
     },
     {
       "id": 37,
@@ -1899,7 +2002,8 @@
       "statuseffects": [],
       "category": "EXCEPTION",
       "target": "SELF",
-      "element": "ice"
+      "element": "ice",
+      "combatType": "Psyche"
     },
     {
       "id": 38,
@@ -1937,7 +2041,8 @@
       "statuseffects": [],
       "category": "EXCEPTION",
       "target": "SELF",
-      "element": "ice"
+      "element": "ice",
+      "combatType": "Divine"
     },
     {
       "id": 39,
@@ -1981,7 +2086,8 @@
         }
       ],
       "description": "Requires neutral or higher Attack. Ignore positive Defense stages and strike one target. On hit, lose 3 Attack stages. 200 power, 90% accuracy. 4-turn cooldown.",
-      "cooldown": 4
+      "cooldown": 4,
+      "combatType": "Might"
     },
     {
       "id": 40,
@@ -2019,7 +2125,8 @@
         }
       ],
       "description": "Hit one target 2 to 5 times for 25 power each. Each hit rolls damage separately. Remaining punches continue after breaking a substitute. 95% accuracy. 1-turn cooldown.",
-      "cooldown": 1
+      "cooldown": 1,
+      "combatType": "Technique"
     },
     {
       "id": 41,
@@ -2057,7 +2164,8 @@
         }
       ],
       "description": "Hit both enemies. Force one surviving enemy hit directly to switch with a random healthy reserve if available. 90 power, 90% accuracy. 2-turn cooldown.",
-      "cooldown": 2
+      "cooldown": 2,
+      "combatType": "Might"
     },
     {
       "id": 42,
@@ -2104,7 +2212,274 @@
         }
       ],
       "description": "Intimidate one target without dealing damage. Lower its Attack and Special Attack by 1 stage each. 100% accuracy. 3-turn cooldown.",
+      "cooldown": 3,
+      "combatType": "Dominion"
+    },
+    {
+      "id": 43,
+      "name": "Stone Skin",
+      "combatType": "Divine",
+      "category": "STATUS",
+      "categories": [
+        "protection"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat": "defense",
+          "stage": 2
+        }
+      ],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 0,
+      "priority": 0,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "target": "SELF",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 10,
+          "name": "Stone Guardian"
+        }
+      ],
+      "description": "Raise your Defense by 2 stages.",
       "cooldown": 3
+    },
+    {
+      "id": 44,
+      "name": "Prayer of Protection",
+      "combatType": "Divine",
+      "category": "EXCEPTION",
+      "categories": [
+        "exception"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 0,
+      "priority": 2,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "target": "SELF",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 10,
+          "name": "Stone Guardian"
+        }
+      ],
+      "description": "Act at +2 priority. Intercept single-target attacks aimed at your ally this turn. Spread attacks still hit both fighters.",
+      "cooldown": 2
+    },
+    {
+      "id": 45,
+      "name": "Stone Reprisal",
+      "combatType": "Instinct",
+      "category": "EXCEPTION",
+      "categories": [
+        "exception"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 0,
+      "priority": -5,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "target": "SELF",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 10,
+          "name": "Stone Guardian"
+        }
+      ],
+      "description": "Act after ordinary attacks. Return twice the physical HP lost this turn to the last physical attacker, up to 150 HP. Fails without a valid attacker.",
+      "cooldown": 2
+    },
+    {
+      "id": 46,
+      "name": "Repetitive Action",
+      "combatType": "Resolve",
+      "category": "STATUS",
+      "categories": [
+        "protection"
+      ],
+      "roles": [
+        "selfsupport"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat": "attack",
+          "stage": 2
+        },
+        {
+          "stat": "defense",
+          "stage": 1
+        }
+      ],
+      "selfeffects": [],
+      "power": 0,
+      "accuracy": 0,
+      "priority": 0,
+      "healamount": 0,
+      "targetTypes": [
+        "self"
+      ],
+      "target": "SELF",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 10,
+          "name": "Stone Guardian"
+        }
+      ],
+      "description": "Spend 15% of max HP to raise Attack by 2 stages and Defense by 1. You must have enough HP to survive.",
+      "cooldown": 3
+    },
+    {
+      "id": 47,
+      "name": "Arcs of Justice",
+      "combatType": "Divine",
+      "category": "DAMAGE",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 85,
+      "accuracy": 100,
+      "priority": 0,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "target": "SINGLE",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 10,
+          "name": "Stone Guardian"
+        }
+      ],
+      "description": "Strike one target using your Defense and its stage boosts in place of Attack. The target defends with Defense.",
+      "cooldown": 2
+    },
+    {
+      "id": 48,
+      "name": "Volcanic Rock",
+      "combatType": "Might",
+      "category": "DAMAGE",
+      "categories": [
+        "target"
+      ],
+      "roles": [
+        "damage"
+      ],
+      "effects": [
+        {
+          "type": "STAT_CHANGE",
+          "chance": 20,
+          "target": "TARGET",
+          "statChanges": [
+            {
+              "stat": "defense",
+              "stages": -1
+            }
+          ]
+        }
+      ],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [],
+      "selfeffects": [],
+      "power": 75,
+      "accuracy": 95,
+      "priority": 0,
+      "healamount": 0,
+      "targetTypes": [
+        "double"
+      ],
+      "target": "DOUBLE",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": false,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": null,
+      "relatedCharacters": [
+        {
+          "characterid": 10,
+          "name": "Stone Guardian"
+        }
+      ],
+      "description": "Hit both opponents. Each hit has a separate 20% chance to lower that fighter's Defense by 1 stage.",
+      "cooldown": 1
     }
   ]
 }

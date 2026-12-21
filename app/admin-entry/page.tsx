@@ -1,5 +1,6 @@
 "use client";
 
+import { combatTypes } from "@/socket-server/src/battleEngine/combatTypes";
 import React, { useEffect, useState } from "react";
 import { ABILITIES } from "@/lib/constants/abilities";
 import { statusTypes } from "@/socket-server/src/battleEngine/statusEffects";
@@ -58,6 +59,8 @@ export default function AdminEntryPage() {
   const [selfeffects, setSelfeffects] = useState<StatStageRow[]>([]);
   const [durationeffects, setDurationeffects] = useState<{ type: string; amount: number; mode: "damage" | "heal" }[]>([]);
 
+  const [moveCombat, setMoveCombat] = useState("");
+  const [charCombat, setCharCombat] = useState("");
   const [element, setElement] = useState("normal");
   const [category, setCategory] = useState("DAMAGE");
   const [priority, setPriority] = useState(0);
@@ -151,6 +154,7 @@ export default function AdminEntryPage() {
           affectedStats2,
           selfeffects,
           durationeffects,
+          combatType: moveCombat,
           element,
           category,
           priority,
@@ -186,6 +190,7 @@ export default function AdminEntryPage() {
         setMoveEffects([]);
         setExceptionHandler("");
         setMoveSound("");
+        setMoveCombat("");
         setAnimation("");
         await loadData();
       }
@@ -232,6 +237,7 @@ export default function AdminEntryPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          combatType: charCombat,
           name: charName.trim(),
           title: charTitle.trim() || "Fighter",
           universe: charUniverse.trim() || "Multiverse",
@@ -253,6 +259,7 @@ export default function AdminEntryPage() {
         toast.error(data.error || "Failed to add character");
       } else {
         toast.success(`Added character "${data.name}"!`);
+        setCharCombat("");
         setCharName("");
         setCharTitle("");
         setCharUniverse("");
@@ -399,6 +406,12 @@ export default function AdminEntryPage() {
                         className={inputClass}
                       />
                     </div>
+                    <label className="text-xs text-white/70">Combat type
+                      <select value={moveCombat} onChange={e=>setMoveCombat(e.target.value)} className={selectClass}>
+                        <option value="">Untyped</option>
+                        {combatTypes.map(t=><option key={t}>{t}</option>)}
+                      </select>
+                    </label>
                     <div>
                       <label className="text-xs text-white/70">element</label>
                       <select value={element} onChange={(e) => setElement(e.target.value)} className={selectClass}>
@@ -740,6 +753,12 @@ export default function AdminEntryPage() {
                       <label className="text-xs text-white/70">name *</label>
                       <Input value={charName} onChange={(e) => setCharName(e.target.value)} placeholder="e.g. Tanjiro Kamado" className={inputClass} />
                     </div>
+                    <label className="text-xs text-white/70">Combat type
+                      <select value={charCombat} onChange={e=>setCharCombat(e.target.value)} className={selectClass}>
+                        <option value="">Untyped</option>
+                        {combatTypes.map(t=><option key={t}>{t}</option>)}
+                      </select>
+                    </label>
                     <div>
                       <label className="text-xs text-white/70">title</label>
                       <Input value={charTitle} onChange={(e) => setCharTitle(e.target.value)} placeholder="e.g. Demon Slayer" className={inputClass} />

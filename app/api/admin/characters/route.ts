@@ -1,3 +1,4 @@
+import { parseCombatType } from "@/socket-server/src/battleEngine/combatTypes";
 import { NextResponse } from "next/server";
 import { nextId, resolvePool, readBackupDb, writeBackupDb } from "@/lib/localDb";
 
@@ -37,7 +38,12 @@ export async function POST(req: Request) {
     if (Object.values(stats).some(value => !Number.isInteger(value) || value < 1 || value > 255)) {
       return NextResponse.json({ error: "Base stats must be integers from 1 to 255" }, { status: 400 });
     }
+    const combatType = parseCombatType(body.combatType);
+    if (body.combatType && !combatType) {
+      return NextResponse.json({ error: "Unknown combat type" }, { status: 400 });
+    }
     const newCharacter = {
+      combatType,
       id: nextId(db.characters),
       name,
       title: String(body.title || "Fighter").trim(),

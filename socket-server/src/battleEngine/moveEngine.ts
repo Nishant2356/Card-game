@@ -12,12 +12,49 @@ export const SERIOUS_PUNCH = 39;
 export const CONSECUTIVE_PUNCHES = 40;
 export const TABLE_FLIP = 41;
 
+export const PRAYER_OF_PROTECTION = 44;
+export const STONE_REPRISAL = 45;
+export const REPETITIVE_ACTION = 46;
+export const ARCS_OF_JUSTICE = 47;
+export const VOLCANIC_ROCK = 48;
+
+// Deliberately scoped to one turn. Only direct HP loss counts toward a counter.
+export class TurnEffects {
+  guards = new Set<BattleCard>();
+  private physical = new Map<BattleCard, { source: BattleCard; damage: number }>();
+
+  record(target: BattleCard, source: BattleCard, damage: number) {
+    if (source.player === target.player || damage <= 0) return;
+    this.physical.set(target, { source, damage: damage + (this.physical.get(target)?.damage ?? 0) });
+  }
+
+  reprisal(actor: BattleCard, enemies: BattleCard[]) {
+    const hit = this.physical.get(actor);
+    if (!hit || hit.source.currentHP <= 0 || !enemies.slice(0, 2).includes(hit.source)) return;
+    return { source: hit.source, damage: Math.min(150, hit.damage * 2) };
+  }
+
+  leave(actor: BattleCard) {
+    this.guards.delete(actor);
+    this.physical.delete(actor);
+  }
+}
+
 export function needsNeutralAttack(move: Move, attack = 0) {
   return move.id === SERIOUS_PUNCH && attack < 0;
 }
 
 export function cloneActive(move: Move, active?: boolean) {
   return move.id === CRYSTAL_CLONE && !!active;
+}
+
+export function actionCost(move: Move, maxHP: number) {
+  return move.id === REPETITIVE_ACTION ? Math.max(1, Math.floor(maxHP * 15 / 100)) : 0;
+}
+
+export function hpMoveFailure(move: Move, hp: number, maxHP: number, substituteHP = 0) {
+  if (move.id === REPETITIVE_ACTION && hp <= actionCost(move, maxHP)) return "Not enough HP for Repetitive Action!";
+  return substituteFailure(move, hp, maxHP, substituteHP);
 }
 
 export function substituteFailure(move: Move, hp: number, maxHP: number, substituteHP = 0) {
@@ -40,7 +77,7 @@ export function targetsFaintedFighter(move: Move) {
 
 type Teams = Record<BattleCard["player"], BattleCard[]>;
 
-type Handler = (actor: BattleCard, teams: Teams, targets: SelectedMove["targets"], move: Move, field: BattleField, round: number) => BattleLogEntry;
+type Handler = (actor: BattleCard, teams: Teams, targets: SelectedMove["targets"], move: Move, field: BattleField, round: number, turn: TurnEffects) => BattleLogEntry;
 
 const shadowExtraction: Handler = (actor, teams, targets, move) => {
   const ref = targets?.length === 1 ? targets[0] : undefined;
@@ -108,6 +145,11 @@ const frozenHeaven: Handler = (actor, _teams, _targets, move, field, round) => {
 };
 
 const handlers = new Map<number, Handler>([
+  [PRAYER_OF_PROTECTION, (actor, _teams, _targets, _move, _field, _round, turn) => {
+    turn.guards.add(actor);
+    return { type: "effect", actorDeckid: actor.deckid, sound: "status",
+      message: actor.character.name + " is protecting their ally this turn!" };
+  }],
   [SHADOW_EXTRACTION, shadowExtraction], [SUBSTITUTE, substitute],
   [FROZEN_LOTUSES, frozenLotuses], [CRYSTAL_CLONE, crystalClone], [FROZEN_HEAVEN, frozenHeaven],
 ]);
@@ -135,9 +177,9 @@ export function canUseException(actor: BattleCard, move: Move) {
     (!equipped?.length || equipped.some(m => m.id === move.id));
 }
 
-export function executeException(actor: BattleCard, teams: Teams, selection: SelectedMove, field: BattleField, round: number): BattleLogEntry {
+export function executeException(actor: BattleCard, teams: Teams, selection: SelectedMove, field: BattleField, round: number, turn: TurnEffects): BattleLogEntry {
   const id = selection.move.id;
   const handler = typeof id === "number" && handlers.get(id);
   if (!handler) return { type: "miss", message: "This special move has no handler." };
-  return handler(actor, teams, selection.targets, selection.move, field, round);
+  return handler(actor, teams, selection.targets, selection.move, field, round, turn);
 }

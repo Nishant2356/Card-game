@@ -1,3 +1,4 @@
+import { TypeBadge } from "@/components/CombatType";
 import { Character } from "@/app/types";
 import { AiOutlineInfoCircle } from "react-icons/ai";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -77,6 +78,7 @@ export default function OpponentCard({
                             justifyContent: "flex-start",
                         }}
                     >
+                            <div className="enemy-type"><TypeBadge value={character.combatType} compact /></div>
                             <img
                                 src={character.image}
                                 alt={character.name}

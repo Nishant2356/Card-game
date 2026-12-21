@@ -85,6 +85,12 @@ export const ABILITIES = {
     description: "30% chance to poison attackers that make physical contact.",
     hooks: ["ON_CONTACT"],
   },
+  rough_body: {
+    id: "rough_body",
+    name: "Rough Body",
+    description: "Each direct contact hit costs the attacker 1/8 of its maximum HP, even on a knockout.",
+    hooks: ["ON_CONTACT"],
+  },
   rough_skin: {
     id: "rough_skin",
     name: "Rough Skin",

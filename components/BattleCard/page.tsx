@@ -1,8 +1,9 @@
 "use client";
 
+import { TypeBadge } from "@/components/CombatType";
 import { Move, Character, type StatStages } from "@/app/types";
 import { useState } from "react";
-import { needsNeutralAttack, cloneActive, substituteFailure } from "@/lib/battleEngine/engine";
+import { needsNeutralAttack, cloneActive, hpMoveFailure } from "@/lib/battleEngine/engine";
 import { AiOutlineInfoCircle } from "react-icons/ai";
 import { RotateCw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -135,7 +136,7 @@ export default function BattleCard({
             <div className="relative z-10 pt-10 pb-2 px-2 bg-gradient-to-t from-black/95 via-black/80 to-transparent">
               <div className="flex items-center justify-between gap-1 mb-1">
                 <h2 className="text-xs font-extrabold text-white truncate drop-shadow">
-                  {character.name}
+                  <TypeBadge value={character.combatType} compact/> {character.name}
                 </h2>
                 <span className="text-[10px] font-bold text-white/80 shrink-0">
                   {Math.max(0, currentHP)}/{maxHP}
@@ -190,7 +191,7 @@ export default function BattleCard({
                   const locked = lockedMoveIds?.includes(move.id);
                   const waiting = cloneActive(move, crystalClone);
                   const lowAttack = needsNeutralAttack(move, statStages?.attack);
-                  const reason = lowAttack ? "Requires Attack stage 0 or higher." : waiting ? "A Crystal Clone is already waiting." : substituteFailure(move, currentHP, maxHP, substituteHP);
+                  const reason = lowAttack ? "Requires Attack stage 0 or higher." : waiting ? "A Crystal Clone is already waiting." : hpMoveFailure(move, currentHP, maxHP, substituteHP);
                   const unavailable = locked || cooldownLeft > 0 || !!reason;
                   const isDisabled = unavailable || (!!selectedMove && !isSelected);
 
@@ -202,7 +203,8 @@ export default function BattleCard({
                         if (isDisabled) return;
                         handleMoveClick(move);
                       }}
-                      className={`flex items-center justify-between text-[10px] font-semibold px-2 py-1 rounded-lg border backdrop-blur-md transition ${
+                      data-combat={move.combatType} data-chosen={isSelected} data-unavailable={unavailable}
+                      className={`type-move flex items-center justify-between text-[10px] font-semibold px-2 py-1 rounded-lg border backdrop-blur-md transition ${
                         isSelected
                           ? "bg-gradient-to-r from-amber-400 to-orange-500 text-black border-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.7)]"
                           : unavailable
@@ -214,7 +216,7 @@ export default function BattleCard({
                         cursor: disabled || unavailable ? "not-allowed" : "pointer",
                       }}
                     >
-                      <span className="truncate">{move.name}</span>
+                      <span><TypeBadge value={move.combatType} compact/><span>{move.name}</span></span>
                       <span className="flex items-center shrink-0 ml-1">
                         {unavailable && (
                           <span className="text-[9px] px-1 rounded bg-amber-500/25 text-amber-300 mr-1">
@@ -229,7 +231,7 @@ export default function BattleCard({
                             />
                           </TooltipTrigger>
                           <TooltipContent className="max-w-xs">
-                            {locked ? "Already used successfully this battle." : cooldownLeft > 0
+                            <TypeBadge value={move.combatType}/> {locked ? "Already used successfully this battle." : cooldownLeft > 0
                               ? `On cooldown (${cooldownLeft} turn${cooldownLeft > 1 ? "s" : ""} remaining)`
                               : reason ?? move.description}
                           </TooltipContent>
@@ -260,7 +262,7 @@ export default function BattleCard({
             />
             <div className="relative z-10 bg-black/60 backdrop-blur-md rounded-xl p-2.5 border border-white/10">
               <h2 className="text-center text-xs font-extrabold uppercase tracking-wider mb-2.5 text-white">
-                {character.name} — Stats
+                <TypeBadge value={character.combatType} compact /> {character.name} — Stats
               </h2>
               {Object.entries(currentStats).map(([key, value]) => {
                 const stage = statStages?.[key as keyof StatStages] ?? 0;

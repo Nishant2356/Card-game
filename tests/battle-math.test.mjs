@@ -836,6 +836,9 @@ test("Consecutive Normal Punches rolls independent hits through a broken substit
     assert.equal(result.newState.player2Deck[0].substituteHP, 0);
     assert.ok(result.newState.player2Deck[0].currentHP < 200);
     assert.equal(result.log.filter(e => e.type === "crit").length, 1);
+    const criticalSounds = result.log.filter(e => e.sound === "crit");
+    assert.equal(criticalSounds.length, 1);
+    assert.ok(strikeCue(criticalSounds[0])?.critical);
   }
 });
 
@@ -854,4 +857,120 @@ test("Table Flip hits both opponents, switches one, triggers traps and cancels i
   assert.equal(result.player1Deck[0].currentHP, 200);
   state.player2Deck.length = 2;
   assert.equal(processTurn(state, [flip]).log.some(e => e.type === "swap"), false);
+});
+
+import { combatTypes, matchup, typeMultiplier } from "../socket-server/src/battleEngine/combatTypes.ts";
+
+test("all combat types have two wins, two resistances and four neutral matchups", () => {
+  assert.equal(combatTypes.length,8);
+  for (const type of combatTypes) {
+    assert.equal(matchup(type,type),1);
+    assert.deepEqual(combatTypes.map(d=>matchup(type,d)).sort(),[.75,.75,1,1,1,1,1.5,1.5]);
+    for (const d of combatTypes) if (matchup(type,d)>1) assert.equal(matchup(d,type),.75);
+  }
+  for (const item of [...readBackupDb().characters,...readBackupDb().moves]) {
+    assert.ok(combatTypes.includes(item.combatType),item.name);
+  }
+  assert.equal(typeMultiplier("Psyche","Psyche","Chaos"),1.875);
+  assert.equal(typeMultiplier(undefined,"Might","Chaos"),1);
+});
+
+test("direct type damage stacks once per hit and tracks each defender separately", t => {
+  t.mock.method(Math,"random",()=>.5);
+  const a=fighter("Player 1"), b=fighter("Player 2"), c={...fighter("Player 2"),deckid:"other"};
+  a.character.combatType="Psyche";
+  b.character.combatType="Chaos";
+  c.character.combatType="Instinct";
+  const attack={...move,combatType:"Psyche",target:"DOUBLE"};
+  const base=calculateDamage(a,b,move,false,true,93);
+  const result=processTurn({round:1,player1Deck:[a],player2Deck:[b,c]},[{
+    deckid:a.deckid,player:a.player,move:attack,
+    targets:[b,c].map(({deckid,player},targetIndex)=>({deckid,player,targetIndex})),
+  }]);
+  assert.deepEqual(result.newState.player2Deck.map(card=>card.currentHP),
+    [200-Math.floor(base*1.875),200-Math.floor(base*.9375)]);
+  assert.deepEqual(result.log.filter(e=>e.effectiveness).map(e=>e.effectiveness),[1.5,.75]);
+  const shrine=getLocalCharacters().flatMap(c=>c.movePool).find(m=>m.id===5);
+  a.character.combatType=shrine.combatType;
+  b.character.combatType="Resolve";
+  const tick=applyCondition(shrine,b,a);
+  assert.equal(tick.newState.player2Deck[0].currentHP,170);
+  assert.ok(!tick.log.some(e=>e.effectiveness));
+});
+
+function stoneBattle(t, roll = .5) {
+  t.mock.method(Math, "random", () => roll);
+  const guardian = fighter("Player 1"), ally = { ...fighter("Player 1"), deckid: "ally" };
+  const a = fighter("Player 2"), b = { ...fighter("Player 2"), deckid: "second" };
+  const { movePool: pool, abilities } = getLocalCharacters().find(c => c.id === 10);
+  guardian.character.movePool = pool;
+  guardian.character.abilities = abilities;
+  const use = (id, target = guardian) => actionBy(guardian, pool.find(m => m.id === id), target);
+  const run = (...actions) => processTurn({ round: 1, player1Deck: [guardian, ally], player2Deck: [a, b] }, actions);
+  return { guardian, ally, a, b, use, run };
+}
+
+test("Prayer intercepts before ordinary attacks, expires and leaves spread moves alone", t => {
+  const { ally, a, b, use, run } = stoneBattle(t);
+  const attack = actionBy(a, { ...move, targetTypes: ["single"], contact: true }, ally, 1);
+  const { newState, log } = run(attack, use(44));
+  assert.equal(newState.player1Deck[1].currentHP, 200);
+  assert.ok(newState.player1Deck[0].currentHP < 200);
+  assert.equal(newState.player2Deck[0].currentHP, 175);
+  assert.deepEqual(log.find(e => e.type === "move" && e.actorDeckid === a.deckid).targetDeckids, ["Player 1"]);
+  assert.ok(processTurn(newState, [attack]).newState.player1Deck[1].currentHP < 200);
+  const spread = actionBy(b, { ...move, targetTypes: ["double"] }, ally, 1);
+  assert.ok(run(use(44), spread).newState.player1Deck[1].currentHP < 200);
+});
+
+test("Stone Reprisal totals physical damage, targets the last attacker and caps at 150", t => {
+  const { guardian, a, b, use, run } = stoneBattle(t);
+  const punch = actor => actionBy(actor, move, guardian);
+  const one = run(use(45), punch(a)).newState;
+  assert.equal(200 - one.player2Deck[0].currentHP, 2 * (200 - one.player1Deck[0].currentHP));
+  const both = run(use(45), punch(a), punch(b)).newState;
+  assert.equal(both.player2Deck[0].currentHP, 200);
+  assert.equal(200 - both.player2Deck[1].currentHP, 2 * (200 - both.player1Deck[0].currentHP));
+  const capped = run(use(45), actionBy(a, { ...move, power: 220 }, guardian)).newState;
+  assert.ok(capped.player1Deck[0].currentHP <= 125);
+  assert.equal(capped.player2Deck[0].currentHP, 50);
+  const special = run(use(45), actionBy(a, { ...move, moveType: "special" }, guardian));
+  assert.ok(special.log.some(e => e.type === "miss" && e.message.includes("Reprisal")));
+  assert.ok(!special.newState.player1Deck[0].moveCooldowns?.["Stone Reprisal"]);
+  guardian.substituteHP = 1;
+  assert.equal(run(use(45), punch(a)).newState.player2Deck[0].currentHP, 200);
+});
+
+test("Rough Body punishes fatal contact, skips decoys and stops a multi-hit KO", t => {
+  const { guardian, a, run } = stoneBattle(t);
+  const punch = actionBy(a, { ...move, contact: true }, guardian);
+  guardian.substituteHP = 1;
+  assert.equal(run(punch).newState.player2Deck[0].currentHP, 200);
+  guardian.substituteHP = 0;
+  a.currentHP = a.currentStats.hp = 20;
+  const multi = run({ ...punch, move: { ...punch.move, id: 40 } }).newState;
+  assert.equal(multi.player2Deck[0].currentHP, 0);
+  assert.equal(multi.player1Deck[0].currentHP, run(punch).newState.player1Deck[0].currentHP);
+  guardian.currentHP = guardian.currentStats.hp = 1;
+  assert.equal(run(punch).newState.player2Deck[0].currentHP, 0);
+});
+
+test("Stone Skin and Repetitive Action raise stages, Arcs scales only with Defense", t => {
+  const { guardian, a, use, run } = stoneBattle(t);
+  const skin = run(use(43)).newState.player1Deck[0];
+  assert.equal(skin.statStages.defense, 2);
+  const boost = run(use(46)).newState.player1Deck[0];
+  assert.equal(boost.currentHP, 170);
+  assert.equal(boost.statStages.attack, 2);
+  assert.equal(boost.statStages.defense, 1);
+  const damage = card => calculateDamage(card, a, use(47, a).move, false, false, 100);
+  assert.ok(damage(skin) > damage(boost) && damage(boost) > damage(guardian));
+  guardian.currentHP = guardian.currentStats.hp = 30;
+  assert.equal(run(use(46)).newState.player1Deck[0].statStages.attack, 0);
+});
+
+test("Volcanic Rock hits both enemy slots and applies its Defense roll per target", t => {
+  const { a, use, run } = stoneBattle(t, .1);
+  const cards = run(use(48, a)).newState.player2Deck;
+  assert.ok(cards.every(c => c.currentHP < 200 && c.statStages.defense === -1));
 });

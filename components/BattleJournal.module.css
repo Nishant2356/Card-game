@@ -1,0 +1,44 @@
+.trigger,.latest,.head button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
+  background:#261b20; border:1px solid #764237; color:#ffb599; border-radius:5px;
+  padding:0 10px; min-height:34px; font:800 12px/1 Arial,sans-serif;
+}
+.trigger { min-height:44px }
+.trigger:hover,.head button:hover,.latest:hover { background:#49241f; color:white }
+.result { margin-top:18px }
+.result .trigger { min-height:42px; padding-inline:18px }
+.dialog {
+  margin:auto; width:min(94vw,540px); max-height:88dvh; overflow:hidden;
+  background:#131216; color:#fff5e7; border:1px solid #714037; border-radius:10px;
+  box-shadow:0 24px 90px #000b; text-align:left; padding:0;
+}
+.dialog[open] { display:flex; flex-direction:column }
+.dialog::backdrop { background:#060508ba; backdrop-filter:blur(5px) }
+.head { display:flex; align-items:center; gap:10px; padding:14px 18px; background:linear-gradient(110deg,#51261f,#1a1519); font:italic 950 21px Arial,sans-serif; text-transform:uppercase }
+.head button { margin-left:auto; padding:6px }
+.feed { overflow:auto; overscroll-behavior:contain; padding:6px 14px 16px; scrollbar-color:#955444 #171418 }
+.feed p { padding:24px 8px; color:#cfc2be; font-size:14px }
+.feed h3 { display:flex; align-items:center; gap:12px; margin:16px 0 9px; color:#ff9877; font:bold 12px monospace; letter-spacing:.14em; text-transform:uppercase }
+.feed h3::after { content:""; flex:1; height:1px; background:#573631 }
+.latest { border-radius:0; border:none; border-top:1px solid #48302c; min-height:42px }
+.line {
+  display:flex; align-items:center; gap:12px; padding:10px 13px; font:600 14px/1.35 Arial,sans-serif;
+  color:#faf6ef; overflow-wrap:anywhere; border-left:3px solid var(--tone);
+  background:linear-gradient(105deg,color-mix(in srgb,var(--tone) 14%,transparent),transparent 75%),#18181f;
+}
+.feed .line { margin-top:3px; font-size:13px }
+.mark { display:flex; align-items:center; gap:7px; min-width:94px; color:var(--tone) }
+.mark b { font:900 10px monospace; text-transform:uppercase; letter-spacing:.06em }
+.live { position:sticky; bottom:12px; z-index:12; margin:20px auto 0; width:min(100%,540px); min-height:48px; pointer-events:none }
+.live .line { min-height:48px; border-radius:5px; box-shadow:0 6px 24px #0008,inset 0 0 0 1px #ffffff1a; animation:arrive .18s ease-out }
+@keyframes arrive { from { opacity:.3; transform:translateY(5px) } }
+@media(max-width:768px),(max-height:520px) {
+  .live { position:relative; bottom:auto; min-height:42px }
+  .live .line,.feed .line { gap:8px; padding:6px 9px; font-size:12px; min-height:42px; line-height:1.25 }
+  .mark { min-width:55px; flex-direction:column; gap:1px }
+  .mark b { font-size:9px }
+  .trigger { min-width:36px; padding:0 6px }
+  .trigger span { display:none }
+  .result .trigger span { display:inline }
+}
+@media(prefers-reduced-motion:reduce) { .live .line { animation:none } }

@@ -78,7 +78,7 @@ export type AbilityHookContext = {
 export function abilityBattleEffects(ctx: AbilityHookContext): AbilityEffectResult {
   const result = createEmptyResult();
 
-  if (ctx.card.currentHP <= 0 && ctx.hook !== "ON_FAINT") {
+  if (ctx.card.currentHP <= 0 && ctx.hook !== "ON_FAINT" && ctx.hook !== "ON_CONTACT") {
     return result;
   }
 
@@ -86,6 +86,7 @@ export function abilityBattleEffects(ctx: AbilityHookContext): AbilityEffectResu
   if (abilityIds.length === 0) return result;
 
   for (const abilityId of abilityIds) {
+    if (ctx.card.currentHP <= 0 && ctx.hook === "ON_CONTACT" && abilityId !== "rough_body") continue;
     switch (ctx.hook) {
       case "ON_SWITCH_IN":
         handleOnSwitchIn(ctx.card, abilityId, ctx.allActiveCards ?? [], result);
@@ -373,13 +374,15 @@ function handleOnContact(
       break;
     }
 
+    case "rough_body":
     case "rough_skin": {
-      const recoil = Math.max(1, Math.floor(attacker.maxHP / 16));
+      const body = abilityId === "rough_body";
+      const recoil = Math.max(1, Math.floor(attacker.maxHP / (body ? 8 : 16)));
       result.triggered = true;
       result.hpChanges.push({ deckid: attacker.deckid, delta: -recoil });
       result.logEntries.push({
         type: "ability",
-        message: `${attacker.character.name} was hurt by ${defender.character.name}'s Rough Skin!`,
+        message: `${attacker.character.name} was hurt by ${defender.character.name}'s ${body ? "Rough Body" : "Rough Skin"}!`,
         actorDeckid: defender.deckid,
         targetDeckids: [attacker.deckid],
       });
