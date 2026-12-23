@@ -665,18 +665,14 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": null,
-      "animation": null,
+      "animation": "fire_arrow",
       "relatedCharacters": [
-        {
-          "characterid": 1,
-          "name": "Sung Jinwoo"
-        },
         {
           "characterid": 2,
           "name": "Sukuna"
         }
       ],
-      "description": "Fire a powerful physical attack at one target without making contact. 120 power, 90% accuracy.",
+      "description": "Fire a blazing arrow at one target. Physical damage, no contact. 100 power, 80% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
       "cooldown": 0,
@@ -1210,7 +1206,7 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": null,
-      "animation": null,
+      "animation": "violet_nova",
       "relatedCharacters": [
         {
           "characterid": 4,
@@ -1794,7 +1790,7 @@
       "contact": true,
       "exceptionHandler": null,
       "moveSound": "Bajrang_Gun.mp3",
-      "animation": null,
+      "animation": "giant_punch",
       "relatedCharacters": [
         {
           "characterid": 7,

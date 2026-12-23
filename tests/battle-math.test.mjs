@@ -982,3 +982,27 @@ test("Volcanic Rock hits both enemy slots and applies its Defense roll per targe
   const cards = run(use(48, a)).newState.player2Deck;
   assert.ok(cards.every(c => c.currentHP < 200 && c.statStages.defense === -1));
 });
+
+for (const [fighterId, moveId, animation] of [
+  [7, 32, "giant_punch"], [4, 17, "violet_nova"], [2, 4, "fire_arrow"],
+]) {
+  test(animation + " follows the resolved hit, including substitutes, but never a miss", t => {
+    let roll = .5;
+    t.mock.method(Math, "random", () => roll);
+    const actor = fighter("Player 1"), target = fighter("Player 2");
+    actor.character.movePool = getLocalCharacters().find(c => c.id === fighterId).movePool;
+    const run = () => processTurn({round:1, player1Deck:[actor], player2Deck:[target]},
+      [actionBy(actor, {id:moveId}, target)]).log;
+    for (const shield of [0, 5]) {
+      target.substituteHP = shield;
+      roll = shield ? 0 : .5;
+      const log = run();
+      const strikes = log.filter(e => e.strikeAnimation === animation);
+      assert.equal(strikes.length, 1);
+      assert.deepEqual(strikeCue(strikes[0]), {source:actor.deckid,target:target.deckid,critical:!!shield});
+      assert.ok(!log.some(e => e.fieldAnimation));
+    }
+    roll = .99;
+    assert.ok(!run().some(e => e.strikeAnimation || e.moveSound));
+  });
+}

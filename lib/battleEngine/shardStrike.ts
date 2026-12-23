@@ -1,5 +1,15 @@
 import type { BattleLogEntry } from "../../app/types";
 
+import { drawFireArrow, ARROW_FLIGHT, ARROW_BURST } from "./fireArrow";
+import { drawPunch, PUNCH_FLIGHT, PUNCH_BURST } from "./giantPunch";
+
+import { drawNova, NOVA_FLIGHT, NOVA_BURST } from "./violetNova";
+
+const strikes = {
+  fire_arrow: { draw: drawFireArrow, flight: ARROW_FLIGHT, burst: ARROW_BURST, recoil: 15 },
+  giant_punch: { draw: drawPunch, flight: PUNCH_FLIGHT, burst: PUNCH_BURST, recoil: 16 },
+  violet_nova: { draw: drawNova, flight: NOVA_FLIGHT, burst: NOVA_BURST, recoil: 12 },
+};
 const FLIGHT = 460;
 const BURST = 520;
 const TAU = 2 * Math.PI;
@@ -17,6 +27,8 @@ export function strikeCue(entry: BattleLogEntry | undefined) {
 export function queueStrike(canvas: HTMLCanvasElement | null, next: BattleLogEntry | undefined, untilHit: number) {
   const cue = strikeCue(next);
   if (!canvas || !cue || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const strike = next?.strikeAnimation ? strikes[next.strikeAnimation] : undefined;
+  const flight = strike?.flight ?? FLIGHT;
   const impact = performance.now() + untilHit;
   let frame = 0;
   let recoil: Animation | undefined;
@@ -51,12 +63,14 @@ export function queueStrike(canvas: HTMLCanvasElement | null, next: BattleLogEnt
     const draw = (now: number) => {
       clear();
       const elapsed = now - impact;
-      if (elapsed >= BURST || document.hidden || !canvas.isConnected) return;
+      if (elapsed >= (strike?.burst ?? BURST) || document.hidden || !canvas.isConnected) return;
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.translate(x, y);
       ctx.rotate(angle);
-      if (elapsed < 0) {
+      if (strike) {
+        strike.draw(ctx, elapsed, distance, Math.min(a.width, b.width, distance * .72, 240), cue.critical);
+      } else if (elapsed < 0) {
         const t = Math.max(0, 1 + elapsed / FLIGHT);
         const charge = Math.min(1, t / 0.3);
         const travel = Math.pow(Math.max(0, (t - 0.3) / 0.7), 1.4);
@@ -106,9 +120,10 @@ export function queueStrike(canvas: HTMLCanvasElement | null, next: BattleLogEnt
           facet(ctx, length * 0.6, width * 0.34, dark, edge);
           ctx.restore();
         }
-      } else {
+      }
+      if (elapsed >= 0) {
         if (!recoil && to.animate) {
-          const push = (cue.critical ? 12 : 7) / distance;
+          const push = (strike?.recoil ?? (cue.critical ? 12 : 7)) / distance;
           recoil = to.animate([
             { transform: "none" },
             { transform: `translate(${dx*push}px,${dy*push}px) scale(.97)`, filter: "brightness(1.65)", offset: 0.18 },
@@ -117,13 +132,13 @@ export function queueStrike(canvas: HTMLCanvasElement | null, next: BattleLogEnt
           ], { duration: 300, easing: "ease-out" });
         }
         ctx.translate(distance, 0);
-        burst(ctx, elapsed / BURST, size, count, light, edge, glow);
+        if (!strike) burst(ctx, elapsed / BURST, size, count, light, edge, glow);
       }
       ctx.restore();
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
-  }, Math.max(0, untilHit - FLIGHT));
+  }, Math.max(0, untilHit - flight));
   return () => {
     clearTimeout(timer);
     cancelAnimationFrame(frame);

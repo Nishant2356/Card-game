@@ -413,6 +413,7 @@ export type BattleLogSound =
 export type FieldAnimation = { name: string; until: number };
 
 export type BattleLogEntry = {
+  strikeAnimation?: "giant_punch" | "violet_nova" | "fire_arrow";
   stageUpdates?: { deckid: string; stat: StatName; delta: number }[];
   effectiveness?: number;
   fieldAnimation?: FieldAnimation;

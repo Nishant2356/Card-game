@@ -598,10 +598,14 @@ export function processTurn(
     };
     log.push(announcement);
     // Playback starts after resolution, so only successful moves get a clip.
+    // A traveling strike belongs to the damage frame, including a hit on a substitute.
+    const animation = move.animation?.trim().toLowerCase();
+    const strikeAnimation = animation === "giant_punch" || animation === "violet_nova" || animation === "fire_arrow"
+      ? animation : undefined;
     const onConnected = () => {
       if (move.moveSound) announcement.moveSound = move.moveSound;
       const name = move.animation?.trim();
-      if (name) {
+      if (name && !strikeAnimation) {
         const duration = Math.max(1, Math.floor(move.duration || 1));
         announcement.fieldAnimation = { name, until: currentState.round + duration - 1 };
         fieldAnimations = fieldAnimations.filter(active => active.name !== name);
@@ -749,7 +753,7 @@ export function processTurn(
           defender.substituteHP = decoy - damageDealt;
           log.push({
             type: "effect", actorDeckid: attacker.deckid, targetDeckids: [defender.deckid],
-            effectiveness, sound: isCrit ? "crit" : "hit", delay: 1200,
+            effectiveness, strikeAnimation, sound: isCrit ? "crit" : "hit", delay: 1200,
             message: feedbackText + defender.character.name + "'s substitute took " + damageDealt + " damage" +
               (defender.substituteHP ? "!" : " and broke!"),
             substituteUpdate: { deckid: defender.deckid, hp: defender.substituteHP },
@@ -770,7 +774,7 @@ export function processTurn(
           message: feedbackText + `${defender.character.name} took ${damageDealt} damage!`,
           actorDeckid: attacker.deckid,
           targetDeckids: [defender.deckid],
-          effectiveness, sound: isCrit ? "crit" : "hit",
+          effectiveness, strikeAnimation, sound: isCrit ? "crit" : "hit",
           hpUpdates: [{ deckid: defender.deckid, currentHP: defender.currentHP }],
           delay: 1200,
         });
