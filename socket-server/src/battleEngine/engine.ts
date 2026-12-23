@@ -27,7 +27,8 @@ import {
 } from "../types";
 import { abilityBattleEffects, applyAbilityResult, hasCardAbility } from "./abilities";
 import { applyEntryHazards, tickField } from "./field";
-import { TurnEffects, STONE_REPRISAL, actionCost, VOLCANIC_ROCK, SERIOUS_PUNCH, TABLE_FLIP, CONSECUTIVE_PUNCHES, needsNeutralAttack, ARCTIC_EXECUTION, canUseException, damageException, executeException, isException } from "./moveEngine";
+import { strikeFor } from "./strikeAnimations";
+import { BLACK_FLASH, TurnEffects, STONE_REPRISAL, actionCost, VOLCANIC_ROCK, SERIOUS_PUNCH, TABLE_FLIP, CONSECUTIVE_PUNCHES, needsNeutralAttack, ARCTIC_EXECUTION, canUseException, damageException, executeException, isException } from "./moveEngine";
 export { needsNeutralAttack, cloneActive, targetsFaintedFighter, hpMoveFailure, substituteFailure } from "./moveEngine";
 import { matchup } from "./combatTypes";
 import { calculateDamage, rollCritical } from "./damage";
@@ -543,7 +544,7 @@ export function processTurn(
     // Resolve special rules from the saved move even when the action only supplies an ID.
     const saved = attacker.character.movePool?.find(m => m.id === selection.move.id);
     const definition = saved && (!selection.move.name || isException(saved) || saved.animation ||
-      saved.statuseffects?.length || saved.id === ARCTIC_EXECUTION || saved.id === TABLE_FLIP ||
+      saved.statuseffects?.length || saved.id === BLACK_FLASH || saved.id === ARCTIC_EXECUTION || saved.id === TABLE_FLIP ||
       (typeof saved.id === "number" && saved.id >= 43 && saved.id <= VOLCANIC_ROCK) || saved.id === CONSECUTIVE_PUNCHES || saved.id === SERIOUS_PUNCH) ? saved : selection.move;
     const move = saved && definition !== saved ? { ...definition, combatType: saved.combatType } : definition;
     if (attacker.lockedMoveIds?.includes(move.id)) {
@@ -600,16 +601,25 @@ export function processTurn(
     // Playback starts after resolution, so only successful moves get a clip.
     // A traveling strike belongs to the damage frame, including a hit on a substitute.
     const animation = move.animation?.trim().toLowerCase();
-    const strikeAnimation = animation === "giant_punch" || animation === "violet_nova" || animation === "fire_arrow"
-      ? animation : undefined;
+    const strikeAnimation = strikeFor(animation);
     const onConnected = () => {
       if (move.moveSound) announcement.moveSound = move.moveSound;
       const name = move.animation?.trim();
       if (name && !strikeAnimation) {
-        const duration = Math.max(1, Math.floor(move.duration || 1));
-        announcement.fieldAnimation = { name, until: currentState.round + duration - 1 };
-        fieldAnimations = fieldAnimations.filter(active => active.name !== name);
-        fieldAnimations.push(announcement.fieldAnimation);
+        // Entry hazards start counting after the cast round. The trap owns its expiry.
+        if (animation === "frozen_lotuses") {
+          const side = attacker.player === "Player 1" ? "Player 2" : "Player 1";
+          const until = field.lotusUntil[side];
+          if (until) announcement.fieldAnimation = { name: animation, side, until };
+        } else {
+          const duration = Math.max(1, Math.floor(move.duration || 1));
+          announcement.fieldAnimation = { name, until: currentState.round + duration - 1 };
+        }
+        const scene = announcement.fieldAnimation;
+        if (scene) {
+          fieldAnimations = fieldAnimations.filter(active => active.name !== scene.name || active.side !== scene.side);
+          fieldAnimations.push(scene);
+        }
       }
       if (move.cooldown && move.cooldown > 0 && (!repeat || !usedMovesForCooldown.some(u => u.card === attacker && u.moveName === move.name))) {
         usedMovesForCooldown.push({ card: attacker, moveName: move.name, cooldown: move.cooldown });
@@ -718,7 +728,7 @@ export function processTurn(
       const hits = move.id === CONSECUTIVE_PUNCHES ? 2 + Math.floor(Math.random() * 4) : 1;
       for (let hit = 0; isDamaging && hit < hits && defender.currentHP > 0 && attacker.currentHP > 0; hit++) {
         const decoy = defender !== attacker ? defender.substituteHP ?? 0 : 0;
-        const isCrit = !counter && rollCritical(attacker);
+        const isCrit = !counter && rollCritical(attacker, move);
         const execution = move.id === ARCTIC_EXECUTION && defender.status === "freeze" && !decoy;
         const power = move.power * (execution ? 2 : 1);
         const strike = { ...move, power: repeat ? Math.max(1, Math.floor(power * 0.4)) : power };
@@ -775,6 +785,7 @@ export function processTurn(
           actorDeckid: attacker.deckid,
           targetDeckids: [defender.deckid],
           effectiveness, strikeAnimation, sound: isCrit ? "crit" : "hit",
+          ...(execution && damageDealt > 0 && strikeAnimation === "ice_fan" ? { shattersIce: true } : {}),
           hpUpdates: [{ deckid: defender.deckid, currentHP: defender.currentHP }],
           delay: 1200,
         });

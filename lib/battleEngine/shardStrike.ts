@@ -1,11 +1,22 @@
 import type { BattleLogEntry } from "../../app/types";
 
+import { drawBlue, drawRed, POLAR_FLIGHT, POLAR_BURST } from "./polarStrikes";
+import { drawBlackFlash, FLASH_FLIGHT, FLASH_BURST } from "./blackFlash";
+import { drawSeriousPunch, SERIOUS_FLIGHT, SERIOUS_BURST } from "./seriousPunch";
+import { drawIceFan, FAN_FLIGHT, FAN_BURST } from "./iceFan";
+import { drawSpiral, SPIRAL_FLIGHT, SPIRAL_BURST } from "./spiralSphere";
 import { drawFireArrow, ARROW_FLIGHT, ARROW_BURST } from "./fireArrow";
 import { drawPunch, PUNCH_FLIGHT, PUNCH_BURST } from "./giantPunch";
 
 import { drawNova, NOVA_FLIGHT, NOVA_BURST } from "./violetNova";
 
 const strikes = {
+  lapse_blue: { draw: drawBlue, flight: POLAR_FLIGHT, burst: POLAR_BURST, recoil: -13 },
+  reversal_red: { draw: drawRed, flight: POLAR_FLIGHT, burst: POLAR_BURST, recoil: 18 },
+  black_flash: { draw: drawBlackFlash, flight: FLASH_FLIGHT, burst: FLASH_BURST, recoil: 17 },
+  serious_punch: { draw: drawSeriousPunch, flight: SERIOUS_FLIGHT, burst: SERIOUS_BURST, recoil: 19 },
+  ice_fan: { draw: drawIceFan, flight: FAN_FLIGHT, burst: FAN_BURST, recoil: 12 },
+  spiral_sphere: { draw: drawSpiral, flight: SPIRAL_FLIGHT, burst: SPIRAL_BURST, recoil: 13 },
   fire_arrow: { draw: drawFireArrow, flight: ARROW_FLIGHT, burst: ARROW_BURST, recoil: 15 },
   giant_punch: { draw: drawPunch, flight: PUNCH_FLIGHT, burst: PUNCH_BURST, recoil: 16 },
   violet_nova: { draw: drawNova, flight: NOVA_FLIGHT, burst: NOVA_BURST, recoil: 12 },
@@ -69,7 +80,7 @@ export function queueStrike(canvas: HTMLCanvasElement | null, next: BattleLogEnt
       ctx.translate(x, y);
       ctx.rotate(angle);
       if (strike) {
-        strike.draw(ctx, elapsed, distance, Math.min(a.width, b.width, distance * .72, 240), cue.critical);
+        strike.draw(ctx, elapsed, distance, Math.min(a.width, b.width, distance * .72, 240), cue.critical, next?.shattersIce === true);
       } else if (elapsed < 0) {
         const t = Math.max(0, 1 + elapsed / FLIGHT);
         const charge = Math.min(1, t / 0.3);

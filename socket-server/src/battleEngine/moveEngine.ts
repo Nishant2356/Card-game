@@ -17,6 +17,7 @@ export const STONE_REPRISAL = 45;
 export const REPETITIVE_ACTION = 46;
 export const ARCS_OF_JUSTICE = 47;
 export const VOLCANIC_ROCK = 48;
+export const BLACK_FLASH = 49;
 
 // Deliberately scoped to one turn. Only direct HP loss counts toward a counter.
 export class TurnEffects {

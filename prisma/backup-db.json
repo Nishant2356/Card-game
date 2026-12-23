@@ -83,6 +83,10 @@
         {
           "id": 5,
           "name": "Malevonent Shrine"
+        },
+        {
+          "id": 49,
+          "name": "Black Flash"
         }
       ],
       "abilities": [
@@ -185,6 +189,10 @@
         {
           "id": 15,
           "name": "Infinite Void"
+        },
+        {
+          "id": 49,
+          "name": "Black Flash"
         }
       ],
       "abilities": [
@@ -654,7 +662,7 @@
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 100,
+      "power": 120,
       "accuracy": 80,
       "healamount": 0,
       "targetTypes": [
@@ -675,7 +683,7 @@
       "description": "Fire a blazing arrow at one target. Physical damage, no contact. 100 power, 80% accuracy.",
       "createdAt": "2025-08-06T14:10:31.083Z",
       "updatedAt": "2025-08-06T14:10:31.083Z",
-      "cooldown": 0,
+      "cooldown": 2,
       "statuseffects": [],
       "combatType": "Might"
     },
@@ -921,7 +929,7 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": "",
-      "animation": null,
+      "animation": "lapse_blue",
       "relatedCharacters": [
         {
           "characterid": 4,
@@ -1195,7 +1203,7 @@
       "effects": [],
       "affectedStats": [],
       "affectedStats2": [],
-      "power": 100,
+      "power": 120,
       "accuracy": 80,
       "healamount": 0,
       "targetTypes": [
@@ -1216,7 +1224,7 @@
       "description": "Blast one target for special damage. On a hit, there's a 30% chance to lower their Defense by 1 stage. 100 power, 80% accuracy.",
       "createdAt": "2025-08-06T06:54:51.391Z",
       "updatedAt": "2025-08-06T06:54:51.391Z",
-      "cooldown": 0,
+      "cooldown": 2,
       "statuseffects": [],
       "combatType": "Divine"
     },
@@ -1291,7 +1299,7 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": "",
-      "animation": null,
+      "animation": "reversal_red",
       "relatedCharacters": [
         {
           "characterid": 4,
@@ -1605,14 +1613,14 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": null,
-      "animation": null,
+      "animation": "spiral_sphere",
       "relatedCharacters": [
         {
           "characterid": 6,
           "name": "Naruto"
         }
       ],
-      "description": "Hit one target with a spinning ball of chakra. Deals special damage without making contact. 90 power, 100% accuracy.",
+      "description": "Hit one target with a spinning ball of chakra. Deals special damage without making contact. 80 power, 100% accuracy.",
       "cooldown": 0,
       "statuseffects": [],
       "combatType": "Resolve"
@@ -1908,7 +1916,7 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": null,
-      "animation": null,
+      "animation": "frozen_lotuses",
       "relatedCharacters": [
         {
           "characterid": 8,
@@ -1947,7 +1955,7 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": null,
-      "animation": null,
+      "animation": "ice_fan",
       "relatedCharacters": [
         {
           "characterid": 8,
@@ -2074,7 +2082,7 @@
       "contact": true,
       "exceptionHandler": null,
       "moveSound": null,
-      "animation": null,
+      "animation": "serious_punch",
       "relatedCharacters": [
         {
           "characterid": 9,
@@ -2476,6 +2484,59 @@
       ],
       "description": "Hit both opponents. Each hit has a separate 20% chance to lower that fighter's Defense by 1 stage.",
       "cooldown": 1
+    },
+    {
+      "id": 49,
+      "name": "Black Flash",
+      "categories": [
+        "target"
+      ],
+      "category": "DAMAGE",
+      "roles": [
+        "damage",
+        "selfsupport"
+      ],
+      "effects": [],
+      "statuseffects": [],
+      "affectedStats": [],
+      "affectedStats2": [
+        {
+          "stat": "attack",
+          "stage": 1
+        },
+        {
+          "stat": "spAttack",
+          "stage": 1
+        }
+      ],
+      "selfeffects": [],
+      "power": 80,
+      "accuracy": 70,
+      "healamount": 0,
+      "targetTypes": [
+        "single"
+      ],
+      "target": "SINGLE",
+      "duration": 1,
+      "moveType": "physical",
+      "element": "physical_force",
+      "contact": true,
+      "exceptionHandler": null,
+      "moveSound": null,
+      "animation": "black_flash",
+      "relatedCharacters": [
+        {
+          "characterid": 2,
+          "name": "Sukuna"
+        },
+        {
+          "characterid": 4,
+          "name": "Satoru Gojo"
+        }
+      ],
+      "description": "Strike one target with 1.5 times your usual critical-hit chance. On any hit, raise your Attack and Special Attack by 1 stage each.",
+      "cooldown": 2,
+      "combatType": "Chaos"
     }
   ]
 }

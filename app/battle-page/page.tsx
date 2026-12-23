@@ -4,6 +4,7 @@
 import { BattleJournal, LiveNotice, saveBattle } from "@/components/BattleJournal";
 import { createBattleAudio } from "@/lib/battleEngine/battleAudio";
 import { battleNote, eventDuration, type BattleNote } from "@/socket-server/src/battleEngine/playback";
+import { FrozenLotuses } from "@/components/FrozenLotuses";
 import { StatFlow, type StatFrame } from "@/components/StatFlow";
 import { Sparks } from "@/components/ArenaFrame";
 import { DomainField, activeDomain, domainFor } from "@/components/DomainField";
@@ -75,6 +76,7 @@ export default function BattlePage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [domain, setDomain] = useState<ReturnType<typeof activeDomain>>();
+  const [lotuses, setLotuses] = useState<NonNullable<GameState["fieldAnimations"]>>([]);
   const [field, setField] = useState<GameState["field"]>();
   const [player1Deck, setPlayer1Deck] = useState<Deck[]>([]);
   const [player2Deck, setPlayer2Deck] = useState<Deck[]>([]);
@@ -419,6 +421,13 @@ export default function BattlePage() {
   };
 
   const applyFrame = (entry: BattleLogEntry, elapsed = 0) => {
+    const scene = entry.fieldAnimation;
+    if (scene?.name === "frozen_lotuses" && scene.side) {
+      setLotuses(prev => [...prev.filter(item => item.side !== scene.side), scene]);
+    }
+    if (entry.lotusExpired) {
+      setLotuses(prev => prev.filter(item => item.side !== entry.lotusExpired));
+    }
     const effect = domainFor(entry.fieldAnimation?.name);
     if (effect) setDomain({ effect, started: performance.now() - elapsed });
     if (entry.deckUpdates) {
@@ -461,6 +470,7 @@ export default function BattlePage() {
     setRound(state.round);
     setField(state.field);
     setDomain(activeDomain(state.fieldAnimations));
+    setLotuses((state.fieldAnimations ?? []).filter(item => item.name === "frozen_lotuses"));
     setReplacing(state.phase === "REPLACING");
     setProcessingMoves(false);
     setGlowingCards({ moveMaker: null, targets: [] });
@@ -562,6 +572,7 @@ export default function BattlePage() {
       setRound(state.round);
       setField(state.field);
       setDomain(activeDomain(state.fieldAnimations));
+      setLotuses((state.fieldAnimations ?? []).filter(item => item.name === "frozen_lotuses"));
     };
 
     let names: Record<string, string> = {};
@@ -733,7 +744,8 @@ export default function BattlePage() {
               <div className="battle-formation">
                 <canvas ref={shardCanvas} className="battle-shards" aria-hidden="true" />
                 {/* Opponent active (Player2) */}
-                <div className="battle-rank">
+                <div className="battle-rank relative">
+                  <FrozenLotuses until={lotuses.find(item => item.side === topPlayer)?.until} position="top" />
                   {topCards.length === 0 ? (
                     <div className="text-white/60">No fighters</div>
                   ) : topCards.map((card, idx) => (
@@ -763,7 +775,8 @@ export default function BattlePage() {
                 <div className="duel-vs" aria-hidden="true">VS</div>
 
                 {/* bottom active */}
-                <div className="battle-rank">
+                <div className="battle-rank relative">
+                  <FrozenLotuses until={lotuses.find(item => item.side === bottomPlayer)?.until} position="bottom" />
                   {bottomCards.length === 0 ? (
                     <div className="text-white/60">No fighters</div>
                   ) : bottomCards.map((card, idx) => (

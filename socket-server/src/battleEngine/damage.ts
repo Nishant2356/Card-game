@@ -6,7 +6,7 @@
 import { typeMultiplier } from "./combatTypes";
 import { BattleCard, Move } from "../types";
 import { hasCardAbility } from "./abilities";
-import { ARCS_OF_JUSTICE, SERIOUS_PUNCH } from "./moveEngine";
+import { ARCS_OF_JUSTICE, BLACK_FLASH, SERIOUS_PUNCH } from "./moveEngine";
 import { BATTLE_LEVEL, getStatValue } from "./statStages";
 
 export type DamageCalculationResult = {
@@ -17,11 +17,13 @@ export type DamageCalculationResult = {
 /**
  * Rolls critical hit chance (1/16 base in Gen 3, +20% with Six Eyes).
  */
-export function rollCritical(attacker: BattleCard): boolean {
+export function rollCritical(attacker: BattleCard, move?: Move): boolean {
   let critChance = 1 / 16;
   if (hasCardAbility(attacker, "six_eyes")) {
     critChance += 0.2;
   }
+  // Apply the relative bonus after the fighter's ability.
+  if (move?.id === BLACK_FLASH) critChance *= 1.5;
   return Math.random() < critChance;
 }
 

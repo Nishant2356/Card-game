@@ -410,13 +410,15 @@ export type BattleLogSound =
   | "status"
   | "ability";
 
-export type FieldAnimation = { name: string; until: number };
+export type FieldAnimation = { name: string; until: number; side?: PlayerType };
 
 export type BattleLogEntry = {
-  strikeAnimation?: "giant_punch" | "violet_nova" | "fire_arrow";
+  strikeAnimation?: import("../battleEngine/strikeAnimations").StrikeAnimation;
+  shattersIce?: boolean;
   stageUpdates?: { deckid: string; stat: StatName; delta: number }[];
   effectiveness?: number;
   fieldAnimation?: FieldAnimation;
+  lotusExpired?: PlayerType;
   statusUpdate?: { deckid: string; status: StatusCondition };
   substituteUpdate?: { deckid: string; hp: number };
   type: "move" | "effect" | "ability" | "faint" | "miss" | "swap" | "crit" | "status";

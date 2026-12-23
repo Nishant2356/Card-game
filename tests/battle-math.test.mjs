@@ -609,6 +609,32 @@ function castIce(state, id) {
   }]).newState;
 }
 
+test("Frozen Lotuses blooms on the opposing side, refreshes and expires independently", () => {
+  const start = iceBattle();
+  const caster = start.player1Deck[0], rival = start.player2Deck[0];
+  rival.character.movePool = caster.character.movePool;
+  const move = caster.character.movePool.find(m => m.id === 35);
+  const cast = (state, card) => processTurn(state, [actionBy(card, move, card)]);
+  const first = cast(start, caster);
+  const garden = { name:"frozen_lotuses", side:"Player 2", until:5 };
+  assert.deepEqual(first.log.find(e => e.type === "move").fieldAnimation, garden);
+  assert.deepEqual(first.newState.fieldAnimations, [garden]);
+  const second = cast(first.newState, rival);
+  assert.equal(second.newState.fieldAnimations.length, 2);
+  const ready = second.newState;
+  ready.player1Deck[0].moveCooldowns = {};
+  let state = cast(ready, caster).newState;
+  assert.equal(state.fieldAnimations.length, 2);
+  assert.equal(state.field.lotusUntil["Player 2"], 7);
+  while (state.round < 6) state = processTurn(state, []).newState;
+  const expiry = processTurn(state, []);
+  assert.ok(expiry.log.some(e => e.lotusExpired === "Player 1"));
+  assert.deepEqual(expiry.newState.fieldAnimations, [{...garden, until:7}]);
+  const last = processTurn(expiry.newState, []);
+  assert.ok(last.log.some(e => e.lotusExpired === "Player 2"));
+  assert.deepEqual(last.newState.fieldAnimations, []);
+});
+
 test("Frozen Lotuses affects four upcoming switch windows and leaves the bench untouched", () => {
   let state = castIce(iceBattle(), 35);
   assert.equal(state.player2Deck[0].currentHP, 200);
@@ -648,10 +674,14 @@ test("Arctic Execution doubles power and only thaws on direct damage", t => {
   const damage = power => calculateDamage(state.player1Deck[0], target, { ...move, moveType: "special", power }, false, false, 93);
   assert.equal(castIce(state, 36).player2Deck[0].currentHP, 200 - damage(65));
   target.status = "freeze";
+  const shatters = () => processTurn(state, [actionBy(state.player1Deck[0], { id: 36 }, target)])
+    .log.some(e => e.shattersIce && e.strikeAnimation === "ice_fan");
+  assert.ok(shatters());
   const result = castIce(state, 36);
   assert.equal(result.player2Deck[0].currentHP, 200 - damage(130));
   assert.equal(result.player2Deck[0].status, null);
   target.substituteHP = 1;
+  assert.ok(!shatters());
   assert.equal(castIce(state, 36).player2Deck[0].status, "freeze");
   target.substituteHP = 0;
   target.statStages.evasiveness = 6;
@@ -805,7 +835,8 @@ test("an ally faint can unlock Serious Punch before its action in the same round
   const ally = { ...fighter("Player 1",1), deckid: "partner" };
   state.player1Deck.push(ally);
   const attack = actionBy(actor, { id: 39 }, enemy);
-  const blocked = processTurn(state, [attack]).newState;
+  const { newState: blocked, log } = processTurn(state, [attack]);
+  assert.ok(!log.some(e => e.strikeAnimation));
   assert.equal(blocked.player2Deck[0].currentHP, 200);
   assert.equal(blocked.player1Deck[0].moveCooldowns["Serious Punch"], undefined);
   const result = processTurn(state, [attack, actionBy(enemy, { ...move, priority: 1 }, ally, 1)]).newState;
@@ -984,7 +1015,9 @@ test("Volcanic Rock hits both enemy slots and applies its Defense roll per targe
 });
 
 for (const [fighterId, moveId, animation] of [
-  [7, 32, "giant_punch"], [4, 17, "violet_nova"], [2, 4, "fire_arrow"],
+  [7, 32, "giant_punch"], [4, 17, "violet_nova"], [2, 4, "fire_arrow"], [6, 27, "spiral_sphere"],
+  [8, 36, "ice_fan"], [9, 39, "serious_punch"], [2, 49, "black_flash"], [4, 49, "black_flash"],
+  [4, 10, "lapse_blue"], [4, 19, "reversal_red"],
 ]) {
   test(animation + " follows the resolved hit, including substitutes, but never a miss", t => {
     let roll = .5;
@@ -1002,7 +1035,46 @@ for (const [fighterId, moveId, animation] of [
       assert.deepEqual(strikeCue(strikes[0]), {source:actor.deckid,target:target.deckid,critical:!!shield});
       assert.ok(!log.some(e => e.fieldAnimation));
     }
+    // Evasion can cause a miss even for a move with 100 base accuracy.
+    target.statStages.evasiveness = 1;
     roll = .99;
-    assert.ok(!run().some(e => e.strikeAnimation || e.moveSound));
+    const miss = run();
+    assert.ok(miss.some(e => e.type === "miss"));
+    assert.ok(!miss.some(e => e.strikeAnimation || e.moveSound));
   });
 }
+
+test("Black Flash multiplies the user's crit chance and boosts both offenses only on hit", t => {
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  const users = getLocalCharacters().filter(c => c.movePool.some(m => m.id === 49));
+  assert.deepEqual(users.map(c => c.id).sort(), [2, 4]);
+  for (const user of users) {
+    const actor = fighter("Player 1"), target = fighter("Player 2");
+    actor.character.abilities = user.abilities;
+    actor.character.movePool = user.movePool;
+    const flash = user.movePool.find(m => m.id === 49);
+    assert.equal(flash.power, 80);
+    assert.equal(flash.accuracy, 70);
+    const run = () => processTurn({round:1, player1Deck:[actor], player2Deck:[target]},
+      [actionBy(actor, {id:49}, target)]);
+    assert.equal(flash.animation, "black_flash");
+    const chance = (1/16 + (user.id === 4 ? .2 : 0)) * 1.5;
+    for (roll of [chance - .00001, chance, .6999]) {
+      const { log, newState } = run();
+      assert.equal(log.some(e => e.type === "crit"), roll < chance);
+      assert.equal(log.filter(e => e.strikeAnimation === "black_flash").length, 1);
+      const card = newState.player1Deck[0];
+      assert.equal(card.statStages.attack, 1);
+      assert.equal(card.statStages.spAttack, 1);
+      assert.equal(card.moveCooldowns["Black Flash"], 2);
+      assert.ok(newState.player2Deck[0].currentHP < 200);
+    }
+    roll = .70;
+    const miss = run().newState;
+    assert.equal(miss.player2Deck[0].currentHP, 200);
+    assert.equal(miss.player1Deck[0].statStages.attack, 0);
+    assert.equal(miss.player1Deck[0].statStages.spAttack, 0);
+    assert.equal(miss.player1Deck[0].moveCooldowns["Black Flash"], undefined);
+  }
+});

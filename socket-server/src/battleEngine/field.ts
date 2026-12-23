@@ -44,7 +44,7 @@ export function tickField(field: BattleField, round: number, active: BattleCard[
   for (const side of Object.keys(field.lotusUntil) as PlayerType[]) {
     if (round >= field.lotusUntil[side]!) {
       delete field.lotusUntil[side];
-      log.push({ type: "effect", message: "Frozen Lotuses faded from " + side + "'s side." });
+      log.push({ type: "effect", lotusExpired: side, message: "Frozen Lotuses faded from " + side + "'s side." });
     }
   }
 }
