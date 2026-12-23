@@ -96,6 +96,10 @@ export function processSecondaryEffect(
         recipient.statStages = res.stages;
         recipient.currentStats = recalcCurrentStats(recipient);
 
+        const stageUpdates = res.actualChange
+          ? [{ deckid: recipient.deckid, stat: sc.stat, delta: res.actualChange }]
+          : undefined;
+
         if (sc.stat === "spAttack" || sc.stat === "spDefense") {
           const label = sc.stat === "spAttack" ? "Special Attack" : "Special Defense";
           const delta = res.actualChange;
@@ -107,6 +111,7 @@ export function processSecondaryEffect(
             type: "effect",
             message: `${recipient.character.name}'s ${label} ${change}!`,
             targetDeckids: [recipient.deckid],
+            stageUpdates,
             delay: 1600,
             sound: res.atLimit ? undefined : delta > 0 ? "stat_up" : "stat_down",
           });
@@ -142,6 +147,7 @@ export function processSecondaryEffect(
             type: "effect",
             message: `${recipient.character.name}'s ${sc.stat} ${magnitude}${direction}!`,
             targetDeckids: [recipient.deckid],
+            stageUpdates,
             delay: 1050,
             sound: sc.stages > 0 ? "stat_up" : "stat_down",
           });

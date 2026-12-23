@@ -18,7 +18,7 @@ import { applyStatStage, MAX_STAGE, recalcCurrentStats } from "./statStages";
 export type AbilityEffectResult = {
   triggered: boolean;
   prevented: boolean;
-  statStageChanges: { deckid: string; stat: StatName; stages: number }[];
+  statStageChanges: { frame: number; deckid: string; stat: StatName; stages: number }[];
   hpChanges: { deckid: string; delta: number }[]; // negative = damage, positive = heal
   statusChanges: { deckid: string; status: StatusCondition }[];
   flags: { deckid: string; flashFireActive?: boolean }[];
@@ -143,7 +143,7 @@ export function abilityBattleEffects(ctx: AbilityHookContext): AbilityEffectResu
 function boredomChange(card: BattleCard, stages: number, result: AbilityEffectResult) {
   if (!stages) return;
   result.triggered = true;
-  result.statStageChanges.push({ deckid: card.deckid, stat: "attack", stages });
+  result.statStageChanges.push({ frame: result.logEntries.length, deckid: card.deckid, stat: "attack", stages });
   result.logEntries.push({
     type: "ability", actorDeckid: card.deckid, sound: stages > 0 ? "stat_up" : "stat_down",
     message: card.character.name + "'s Boredom set Attack to " + (card.statStages.attack + stages) + "!",
@@ -177,12 +177,12 @@ function handleOnSwitchIn(
         description: source?.description || definition?.description || "",
       };
       result.triggered = true;
-      handleOnSwitchIn(card, id, allActiveCards, result);
-      result.logEntries.unshift({
+      result.logEntries.push({
         type: "ability", actorDeckid: card.deckid, targetDeckids: [other.deckid],
         message: `Shadow Swap! ${card.character.name} copied ${other.character.name}'s ${card.copiedAbility.name}!`,
         delay: 1750,
       });
+      handleOnSwitchIn(card, id, allActiveCards, result);
       break;
     }
     case "intimidate": {
@@ -191,6 +191,7 @@ function handleOnSwitchIn(
       );
       if (enemies.length === 0) return;
 
+      const frame = result.logEntries.length;
       const affectedTargets: BattleCard[] = [];
       for (const enemy of enemies) {
         if (enemy.substituteHP) continue;
@@ -213,6 +214,7 @@ function handleOnSwitchIn(
 
         affectedTargets.push(enemy);
         result.statStageChanges.push({
+          frame,
           deckid: enemy.deckid,
           stat: "attack",
           stages: -1,
@@ -221,7 +223,7 @@ function handleOnSwitchIn(
 
       if (affectedTargets.length > 0) {
         result.triggered = true;
-        result.logEntries.unshift({
+        result.logEntries.splice(frame, 0, {
           type: "ability",
           message: `${card.character.name}'s Intimidate cut opposing Attack!`,
           actorDeckid: card.deckid,
@@ -401,6 +403,7 @@ function handleOnDamageTaken(
       if (defender.currentHP > 0 && defender.currentHP <= defender.maxHP * 0.5) {
         result.triggered = true;
         result.statStageChanges.push({
+          frame: result.logEntries.length,
           deckid: defender.deckid,
           stat: "attack",
           stages: 1,
@@ -440,7 +443,7 @@ function handleOnTurnEnd(
       const [stat, label] = eligible[Math.floor(Math.random() * eligible.length)];
       card.gearChangeCount = count + 1;
       result.triggered = true;
-      result.statStageChanges.push({ deckid: card.deckid, stat, stages: 1 });
+      result.statStageChanges.push({ frame: result.logEntries.length, deckid: card.deckid, stat, stages: 1 });
       result.logEntries.push({
         type: "ability", actorDeckid: card.deckid, sound: "stat_up", delay: 1600,
         message: `${card.character.name}'s Gear Change raised ${label} by 1 stage! (${count + 1}/5)`,
@@ -453,7 +456,7 @@ function handleOnTurnEnd(
       const changed = stats.filter(stat => card.statStages[stat]);
       if (!changed.length) break;
       for (const stat of changed) {
-        result.statStageChanges.push({ deckid: card.deckid, stat, stages: -card.statStages[stat] });
+        result.statStageChanges.push({ frame: result.logEntries.length, deckid: card.deckid, stat, stages: -card.statStages[stat] });
       }
       result.triggered = true;
       result.logEntries.push({
@@ -466,7 +469,7 @@ function handleOnTurnEnd(
     }
     case "speed_boost": {
       result.triggered = true;
-      result.statStageChanges.push({ deckid: card.deckid, stat: "speed", stages: 1 });
+      result.statStageChanges.push({ frame: result.logEntries.length, deckid: card.deckid, stat: "speed", stages: 1 });
       result.logEntries.push({
         type: "ability",
         message: `${card.character.name}'s Speed Boost raised its Speed!`,
@@ -477,7 +480,7 @@ function handleOnTurnEnd(
 
     case "ackerman_instincts": {
       result.triggered = true;
-      result.statStageChanges.push({ deckid: card.deckid, stat: "attack", stages: 1 });
+      result.statStageChanges.push({ frame: result.logEntries.length, deckid: card.deckid, stat: "attack", stages: 1 });
       result.logEntries.push({
         type: "ability",
         message: `${card.character.name}'s Ackerman Instincts raised its Attack!`,
@@ -539,6 +542,7 @@ function handleOnFaint(
       if (attacker.currentHP > 0) {
         result.triggered = true;
         result.statStageChanges.push({
+          frame: result.logEntries.length,
           deckid: attacker.deckid,
           stat: "attack",
           stages: 1,
@@ -584,6 +588,11 @@ export function applyAbilityResult(
     const stageRes = applyStatStage(card.statStages, sc.stat, sc.stages);
     card.statStages = stageRes.stages;
     card.currentStats = recalcCurrentStats(card);
+    if (stageRes.actualChange) {
+      (logs[sc.frame].stageUpdates ??= []).push({
+        deckid: sc.deckid, stat: sc.stat, delta: stageRes.actualChange,
+      });
+    }
     if (stageRes.atLimit === "max") {
       logs.push({
         type: "effect",

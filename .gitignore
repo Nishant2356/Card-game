@@ -44,3 +44,9 @@ next-env.d.ts
 
 # Local Game Boy Advance ROMs
 *.gba
+
+# Android web staging and signing keys
+/.android-web/
+*.jks
+*.keystore
+/android/

@@ -37,10 +37,10 @@ export default function LandingPage() {
       <Title/>
       <div className="mode-list">
         <Link href="/solo"><UserRound/>Single Player<ChevronsRight/></Link>
-        <button onClick={()=>rooms.current?.showModal()} aria-haspopup="dialog"><UsersRound/>Multiplayer<ChevronsRight/></button>
+        {process.env.NEXT_PUBLIC_ANDROID !== "1" && <button onClick={()=>rooms.current?.showModal()} aria-haspopup="dialog"><UsersRound/>Multiplayer<ChevronsRight/></button>}
       </div>
     </section>
-    <dialog ref={rooms} aria-labelledby="room-title" onClick={e=>{if(e.target===rooms.current) rooms.current?.close()}}>
+    {process.env.NEXT_PUBLIC_ANDROID !== "1" && <dialog ref={rooms} aria-labelledby="room-title" onClick={e=>{if(e.target===rooms.current) rooms.current?.close()}}>
       <div>
         <button aria-label="Close" onClick={()=>rooms.current?.close()}><X/></button>
         <Swords color="#ff543c" size={34}/>
@@ -50,6 +50,6 @@ export default function LandingPage() {
           <Link href="/join-room-page"><DoorOpen/>Join room<ChevronsRight/></Link>
         </div>
       </div>
-    </dialog>
+    </dialog>}
   </main>;
 }

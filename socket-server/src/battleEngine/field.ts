@@ -26,6 +26,7 @@ export function applyEntryHazards(card: BattleCard, field: BattleField | undefin
   card.statStages = change.stages;
   card.currentStats = recalcCurrentStats(card);
   if (change.actualChange) log.push({ type: "effect", sound: "stat_down",
+    stageUpdates: [{ deckid: card.deckid, stat: "speed", delta: change.actualChange }],
     targetDeckids: [card.deckid], message: card.character.name + "'s Speed fell (-1)!" });
 }
 

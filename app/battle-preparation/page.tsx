@@ -23,7 +23,7 @@ interface Player {
 }
 
 export default function BattlePreparation() {
-  const solo = usePathname() === "/solo";
+  const solo = usePathname().replace(/\/$/, "") === "/solo";
   const [botError, setBotError] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [teams, setTeams] = useState<any[]>([]);
@@ -39,7 +39,7 @@ export default function BattlePreparation() {
   useEffect(() => {
     if (solo) {
       const controller = new AbortController();
-      fetch("/api/characters", { signal: controller.signal })
+      fetch(process.env.NEXT_PUBLIC_ANDROID === "1" ? "/roster.json" : "/api/characters", { signal: controller.signal })
         .then(res => {
           if (!res.ok) throw new Error("Roster unavailable");
           return res.json();

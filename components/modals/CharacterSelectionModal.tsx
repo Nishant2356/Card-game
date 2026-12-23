@@ -24,7 +24,7 @@ export default function CharacterSelectionModal({ open, onClose, onConfirm, play
       setInspectingCharId(null);
       setSelected(initialTeam ?? []);
       setCustomMovesByCharId(Object.fromEntries((initialTeam ?? []).map((c: {id:number; moves: Move[]}) => [c.id, c.moves])));
-      fetch("/api/characters", { cache: "no-store" })
+      fetch(process.env.NEXT_PUBLIC_ANDROID === "1" ? "/roster.json" : "/api/characters", { cache: "no-store" })
         .then((res) => res.json())
         .then((data) => setCharacters(data))
         .catch((err) => console.error("Error fetching characters:", err));

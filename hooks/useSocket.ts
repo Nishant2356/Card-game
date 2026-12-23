@@ -3,7 +3,8 @@ import { usePathname } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
 
 export const useSocket = () => {
-  const solo = usePathname().startsWith("/solo");
+  const path = usePathname();
+  const solo = process.env.NEXT_PUBLIC_ANDROID === "1" || path.startsWith("/solo");
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {

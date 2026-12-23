@@ -3,10 +3,11 @@ import { getAbilityDefinition } from "@/lib/constants/abilities";
 import Guide from "./Guide";
 import type { Move } from "@/app/types";
 
-export const dynamic = "force-dynamic";
+import { connection } from "next/server";
 export const metadata = { title: "Field Guide | Anime Clash" };
 
-export default function GuidePage() {
+export default async function GuidePage() {
+  if (process.env.NEXT_PUBLIC_ANDROID !== "1") await connection();
   const roster = getRosterCharacters().map(fighter => ({
     combatType: fighter.combatType, name: fighter.name, image: fighter.image, stats: fighter.stats,
     color: fighter.theme?.primaryColor ?? "#ff583d",

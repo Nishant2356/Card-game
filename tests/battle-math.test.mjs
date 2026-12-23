@@ -85,6 +85,9 @@ test("Chakra Restore clears boosts and penalties every fifth round only while ac
   assert.equal(clean.substituteHP, 18);
   const triggers = result => result.log.filter(e => e.message.includes("Chakra Restore")).length;
   assert.equal(triggers(fifth), 1);
+  const reset = fifth.log.find(e => e.message.includes("Chakra Restore")).stageUpdates;
+  assert.ok(reset.some(u => u.delta > 0) && reset.some(u => u.delta < 0));
+  assert.ok(reset.every(u => u.deckid === clean.deckid && u.stat !== "evasiveness"));
   assert.equal(triggers(processTurn({ ...fifth.newState, round: 10 }, [])), 0);
   assert.equal(triggers(processTurn({ ...start, round: 10 }, [])), 1);
   assert.equal(triggers(processTurn({ ...start, round: 5, player1Deck: [
@@ -219,9 +222,14 @@ test("special stat toasts show both changes in order, including partial and capp
     "Player 2's Special Defense rose (+1)!",
   ]);
   assert.deepEqual(effects.map(e => e.sound), ["stat_down", "stat_up"]);
+  assert.deepEqual(effects.flatMap(e => e.stageUpdates), [
+    { deckid: b.deckid, stat: "spAttack", delta: -2 },
+    { deckid: b.deckid, stat: "spDefense", delta: 1 },
+  ]);
   assert.ok(effects.every(e => e.delay >= 1500 && e.targetDeckids[0] === b.deckid));
   const repeat = processTurn(result.newState, [action]);
   assert.ok(repeat.log.some(e => e.message.includes("Special Defense can't go any higher")));
+  assert.ok(!repeat.log.some(e => e.stageUpdates?.some(u => u.stat === "spDefense")));
 });
 
 test("level 50 attributes and all thirteen stage ratios", () => {

@@ -4,6 +4,7 @@
 import { BattleJournal, LiveNotice, saveBattle } from "@/components/BattleJournal";
 import { createBattleAudio } from "@/lib/battleEngine/battleAudio";
 import { battleNote, eventDuration, type BattleNote } from "@/socket-server/src/battleEngine/playback";
+import { StatFlow, type StatFrame } from "@/components/StatFlow";
 import { Sparks } from "@/components/ArenaFrame";
 import { DomainField, activeDomain, domainFor } from "@/components/DomainField";
 import { Menu, Shield, Swords } from "lucide-react";
@@ -62,6 +63,13 @@ export default function BattlePage() {
     setNotes(entries);
   }
   useEffect(() => () => audio.stop(), [audio]);
+  const [statFrame, setStatFrame] = useState<StatFrame | null>(null);
+  const statSequence = useRef(0);
+  function showStatFlow(entry: BattleLogEntry, elapsed = 0) {
+    setStatFrame(entry.stageUpdates?.length ? {
+      updates: entry.stageUpdates, elapsed, id: ++statSequence.current,
+    } : null);
+  }
   const shardCanvas = useRef<HTMLCanvasElement>(null);
   const cancelStrike = useRef<ReturnType<typeof queueStrike>>(undefined);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -94,7 +102,7 @@ export default function BattlePage() {
   const [swapSelectorOpen, setSwapSelectorOpen] = useState(false);
   const [pendingSwap, setPendingSwap] = useState<{ benchIndex: number; swapPlayer: string } | null>(null);
   const [selectedActiveIndexForSwap, setSelectedActiveIndexForSwap] = useState<number | null>(null);
-  const solo = usePathname() === "/solo/battle";
+  const solo = usePathname().replace(/\/$/, "") === "/solo/battle";
   const { socket, myRoomId: roomId, playerMap } = useSocketContext();
   const myRoomId = solo ? null : roomId;
 
@@ -162,7 +170,7 @@ export default function BattlePage() {
     if (allCharNames.length === 0) return;
 
     // First, fetch character details
-    fetch(`/api/characterByName?names=${encodeURIComponent(allCharNames.join(","))}`)
+    fetch(process.env.NEXT_PUBLIC_ANDROID === "1" ? "/fighters.json" : `/api/characterByName?names=${encodeURIComponent(allCharNames.join(","))}`)
       .then((res) => {
         if (!res.ok) throw new Error("Roster unavailable");
         return res.json();
@@ -446,6 +454,7 @@ export default function BattlePage() {
   }, []);
 
   const finishOffline = (state: GameState) => {
+    setStatFrame(null);
     offlineState.current = state;
     setPlayer1Deck(state.player1Deck);
     setPlayer2Deck(state.player2Deck);
@@ -492,6 +501,7 @@ export default function BattlePage() {
       }
       setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
       applyFrame(entry);
+      showStatFlow(entry);
       const delay = eventDuration(entry);
       audio.play(entry);
       record([...journal.current, battleNote(entry, eventRound)]);
@@ -578,6 +588,7 @@ export default function BattlePage() {
       clearTimeout(timer);
       cancelStrike.current?.();
       cancelStrike.current = undefined;
+      setStatFrame(null);
       if (state.round !== receivedRound) {
         setSelectedMoves([]);
         setTargetModal(null);
@@ -592,6 +603,7 @@ export default function BattlePage() {
         ? previous.concat(playback.log.map(entry => battleNote(entry, playback.before.round)))
         : previous;
       const finish = () => {
+        setStatFrame(null);
         record(timeline);
         playingSince = undefined;
         setReplacing(state.phase === "REPLACING");
@@ -624,10 +636,12 @@ export default function BattlePage() {
         if (time >= playback.endsAt) { finish(); return; }
         while (index < playback.log.length && due <= time) {
           const entry = playback.log[index++];
-          applyFrame(entry, time - due);
+          const elapsed = time - due;
+          applyFrame(entry, elapsed);
           due += entry.delay ?? 1100;
           if (due > time) {
             setGlowingCards({ moveMaker: entry.actorDeckid ?? null, targets: entry.targetDeckids ?? [] });
+            showStatFlow(entry, elapsed);
             setAwaitingFrame(false);
             audio.play(entry);
             cancelStrike.current = queueStrike(shardCanvas.current, playback.log[index], due - time) ?? cancelStrike.current;
@@ -730,6 +744,7 @@ export default function BattlePage() {
                         {card.crystalClone && card.currentStats.hp > 0 && (
                           <span className="pointer-events-none absolute top-14 right-2 z-10 rounded border border-cyan-200 bg-cyan-950 px-1 text-[10px] font-bold text-cyan-100">CLONE</span>
                         )}
+                        <StatFlow frame={statFrame} deckid={card.deckid} />
                         <StatusBadge card={card} />
                         <SubstituteBadge card={card} />
                         <OpponentCard
@@ -759,6 +774,7 @@ export default function BattlePage() {
                         {card.crystalClone && card.currentStats.hp > 0 && (
                           <span className="pointer-events-none absolute top-14 right-2 z-10 rounded border border-cyan-200 bg-cyan-950 px-1 text-[10px] font-bold text-cyan-100">CLONE</span>
                         )}
+                        <StatFlow frame={statFrame} deckid={card.deckid} />
                         <StatusBadge card={card} />
                         <SubstituteBadge card={card} />
                         <BattleCard
