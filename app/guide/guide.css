@@ -76,3 +76,15 @@
   .manual .type-table .type-badge {font-size:8px;padding:3px 1px;gap:2px}
   .manual .type-table small {font-size:9px}
 }
+
+.manual .ice-lab {border-color:#85e5ff52;background:linear-gradient(145deg,#122438,#0b0e16 65%)}
+.manual .ice-lab small,.manual .ice-controls span {color:#96eaff}
+.manual .ice-preview {position:relative;display:flex;justify-content:center;gap:21%;overflow:hidden;padding:22px 0;isolation:isolate;background:linear-gradient(#05112388,#091329df),url('/images/duel-courtyard.webp') center/cover}
+.manual .ice-preview .ice-fighter {width:min(29%,118px);text-align:center;font:700 12px/1.4 monospace}
+.manual .ice-preview .portrait {border-radius:8px}
+.manual .ice-preview .portrait span {font-size:clamp(10px,1.4vw,13px);line-height:1.1}
+.ice-health {background:#33465a;border-radius:4px;overflow:hidden;margin:8px 0 4px}
+.ice-health i {display:block;height:5px;background:#4fe5b9;transition:width .35s}
+.manual .ice-controls {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:14px;font-size:14px;font-weight:700}
+.manual .ice-controls button {background:#163b56;border-color:#78dfff80;color:#dcfaff}
+.manual .ice-lab p {font-size:14px;margin-bottom:0}

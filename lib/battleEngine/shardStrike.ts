@@ -10,7 +10,10 @@ import { drawPunch, PUNCH_FLIGHT, PUNCH_BURST } from "./giantPunch";
 
 import { drawNova, NOVA_FLIGHT, NOVA_BURST } from "./violetNova";
 
+import { drawAnnihilation, ANNIHILATION_FLIGHT, ANNIHILATION_BURST } from "./compassArt";
+
 const strikes = {
+  annihilation_type: { draw: drawAnnihilation, flight: ANNIHILATION_FLIGHT, burst: ANNIHILATION_BURST, recoil: 17 },
   lapse_blue: { draw: drawBlue, flight: POLAR_FLIGHT, burst: POLAR_BURST, recoil: -13 },
   reversal_red: { draw: drawRed, flight: POLAR_FLIGHT, burst: POLAR_BURST, recoil: 18 },
   black_flash: { draw: drawBlackFlash, flight: FLASH_FLIGHT, burst: FLASH_BURST, recoil: 17 },

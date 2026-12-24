@@ -59,3 +59,66 @@
   .book-link{height:44px;width:44px}
 }
 @media(prefers-reduced-motion:reduce){.title-screen *,.mode-list>*::before{animation:none;transition:none}}
+
+.season-toggle {
+  position:absolute; top:max(4vh,env(safe-area-inset-top),20px); left:max(4vw,20px);
+  display:flex;align-items:center;justify-content:center;gap:9px;z-index:2;
+  min-height:46px;padding:0 11px;border:1px solid #fff6;border-radius:12px;
+  color:#fff5df;background:#100c11dc;box-shadow:0 4px 14px #0006;cursor:pointer;
+}
+.season-toggle[aria-checked=true],.festive .book-link {background:#071826eb;border-color:#ffe1a693;color:#ffe7ae}
+.season-toggle:is(:hover,:focus-visible) {border-color:currentColor;filter:brightness(1.25)}
+.season-toggle span {width:26px;padding:3px;background:#59575e;border-radius:16px}
+.season-toggle span::after {content:"";display:block;width:10px;height:10px;border-radius:100%;background:white;transition:transform .2s}
+.season-toggle[aria-checked=true] span {background:#128160}
+.season-toggle[aria-checked=true] span::after {transform:translateX(10px)}
+.winter-scene,.winter-scene>* {position:absolute;pointer-events:none}
+.winter-scene {inset:0;background:linear-gradient(0deg,#031421ad,transparent 42%,#10223922 75%,#08172585);--strand:clamp(40px,7.6dvh,86px)}
+.snowfall {inset:0;width:100%;height:100%}
+.light-string,.bulbs {inset:0 0 auto;width:100%;height:var(--strand)}
+.bulbs i {position:absolute;width:clamp(5px,.67vw,11px);aspect-ratio:.8;border-radius:60% 60% 95% 95%;color:#ffa33c;
+  transform:translateX(-50%);background:#fff4b2;box-shadow:0 -3px 0 #3e3428,0 0 5px 2px currentColor,0 0 18px 6px currentColor;
+  animation:lightPulse 3s ease-in-out infinite alternate}
+.bulbs i:nth-child(4n) {color:#ff4434;background:#ffbaa0}
+.bulbs i:nth-child(4n+2) {color:#35dabc;background:#92ffde}
+.bulbs span {position:absolute;top:57%;transform-origin:top;animation:starSwing 3.4s ease-in-out infinite alternate;color:#ffe69a;
+  font-size:clamp(20px,2.2vw,38px);line-height:1;text-align:center;text-shadow:0 0 6px #ffb01c,0 0 18px #fa7e17;translate:-50%}
+.bulbs span::before {content:"";display:block;width:1px;height:calc(var(--strand)*.54);background:#f8cd86;margin:auto}
+.bulbs span:nth-child(odd)::before {height:calc(var(--strand)*.29)}
+.pine {left:0;bottom:-1px;width:min(26vw,44vh);filter:drop-shadow(0 -4px 14px #0006)}
+.pine.mirror {left:auto;right:0;transform:scaleX(-1)}
+.festive .title-art {filter:saturate(1.04) contrast(1.03)}
+.festive::before {background:linear-gradient(90deg,#041523f7,#051521e6 20%,#071b3038 57%,transparent 82%),linear-gradient(0deg,#050f1de6,transparent 40%)}
+.festive section {width:min(40vw,65dvh,605px);margin-block:clamp(70px,13dvh,155px) 6dvh}
+.festive h1 {position:relative;margin-bottom:0}
+.title-screen h1 .santa-hat {position:absolute;width:30%;top:-23%;left:1%;transform:rotate(-12deg);filter:drop-shadow(0 4px 3px #0005)}
+.christmas-greeting {display:flex;justify-content:center;align-items:center;gap:2.5%;margin:2% 0 6%;color:#ffdd8b;filter:drop-shadow(0 2px 1px #301302) drop-shadow(0 0 9px #ff8a2666)}
+.christmas-greeting svg {width:65%;transform:rotate(-3deg)}
+.christmas-greeting span {font-size:clamp(15px,1.55vw,28px);animation:lightPulse 2s infinite alternate}
+.festive section .mode-list>* {border-color:#ffdb9c;box-shadow:inset 4px 0 #ffe7ad,0 8px 26px #0007;color:#fff9e9;
+  background:linear-gradient(110deg,#125349,#092527 88%)}
+.festive section .mode-list>:first-child {background:linear-gradient(110deg,#ef4335,#ae0826);text-shadow:0 2px 2px #70051e}
+.festive section .mode-list svg:last-child {color:#ffe19d;opacity:1}
+@keyframes lightPulse {from{opacity:.56}to{opacity:1}}
+@keyframes starSwing {from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+@media(max-aspect-ratio:6/5){
+  .season-toggle {top:max(18px,env(safe-area-inset-top))}
+  .festive::before {background:linear-gradient(0deg,#05101c 2%,#061723e8 31%,#02112695 47%,transparent 67%)}
+  .festive section {width:min(91vw,54dvh,520px);margin:0 auto max(8dvh,env(safe-area-inset-bottom))}
+  .festive h1 {width:83%}
+  .christmas-greeting {margin:1% 0 5%}
+  .pine {width:min(39vw,24dvh)}
+  .bulbs span:first-of-type,.bulbs span:last-of-type {display:none}
+  .winter-scene {--strand:min(5dvh,45px)}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .festive section {margin:18dvh 0 2dvh 12vw;width:min(41vw,62dvh)}
+  .festive .mode-list {width:100%}
+  .festive section .mode-list>* {font-size:clamp(11px,3.5dvh,14px);min-height:11dvh}
+  .season-toggle {left:10px;top:10px}
+  .pine {width:19vw}
+}
+@media(min-aspect-ratio:6/5) and (max-width:850px) and (min-height:521px) {
+  .festive section {width:46vw}
+}
+@media(prefers-reduced-motion:reduce){.title-screen .winter-scene *,.christmas-greeting span{animation:none}.season-toggle span::after{transition:none}}

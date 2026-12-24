@@ -174,3 +174,35 @@
   border-radius: 16px;
   box-shadow: 0 0 20px color-mix(in srgb, var(--aura) 52%, transparent);
 }
+
+.duel-field[data-weather="blizzard"] {
+  position: relative;
+  isolation: isolate;
+  border-color: #a7fcff;
+  box-shadow: 0 0 28px #249cff5c, inset 0 0 55px #007fff77;
+}
+.duel-field[data-weather="blizzard"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(160deg,#063688bc,#0b567a75 47%,#082058ce);
+}
+[data-weather="blizzard"] .duel-vs {
+  color: #edffff;
+  text-shadow: 0 0 5px #0041b0, 0 0 16px #72ffff;
+}
+.blizzard-hail {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: storm-arrival .5s ease-out;
+}
+@keyframes storm-arrival { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .blizzard-hail { animation: none; }
+}

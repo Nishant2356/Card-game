@@ -1,6 +1,10 @@
 import type { BattleCard, BattleField, BattleLogEntry, PlayerType } from "../types";
 import { applyStatStage, recalcCurrentStats } from "./statStages";
 
+export function blizzard(actor: BattleCard, round: number, duration = 3): NonNullable<BattleField["weather"]> {
+  return { kind: "blizzard", owner: actor.player, caster: actor.deckid, until: round + duration - 1 };
+}
+
 function fieldDamage(card: BattleCard, source: string, divisor: number, log: BattleLogEntry[]) {
   const loss = Math.min(card.currentHP, Math.max(1, Math.floor(card.maxHP / divisor)));
   card.currentHP -= loss;
@@ -8,6 +12,7 @@ function fieldDamage(card: BattleCard, source: string, divisor: number, log: Bat
   log.push({
     type: "effect", sound: "status", targetDeckids: [card.deckid],
     message: card.character.name + " lost " + loss + " HP to " + source + "!",
+    hailHit: source === "Blizzard" ? card.deckid : undefined,
     hpUpdates: [{ deckid: card.deckid, currentHP: card.currentHP }],
   });
   if (!card.currentHP) {
@@ -38,7 +43,7 @@ export function tickField(field: BattleField, round: number, active: BattleCard[
     }
     if (round >= weather.until) {
       delete field.weather;
-      log.push({ type: "effect", message: "The Blizzard subsided." });
+      log.push({ type: "effect", weatherUpdate: null, message: "The Blizzard subsided." });
     }
   }
   for (const side of Object.keys(field.lotusUntil) as PlayerType[]) {

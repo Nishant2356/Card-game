@@ -521,7 +521,7 @@ function applyCondition(attack, target = fighter("Player 2"), actor = fighter("P
 test("Doma's Freezing Fog has one 80% hit check, respects substitutes and thaws before acting", t => {
   let roll = 0.79999;
   t.mock.method(Math, "random", () => roll);
-  const fog = getLocalCharacters().find(c => c.id === 8).movePool.find(m => m.id === 34);
+  const fog = getLocalCharacters().find(c => c.name === "Doma").movePool.find(m => m.id === 34);
   assert.deepEqual(fog.targetTypes, ["single"]);
   assert.deepEqual(fog.statuseffects, [{ effectname: "freeze", accuracy: 100 }]);
   const hit = applyCondition(fog);
@@ -594,19 +594,23 @@ test("paralysis quarters speed and sleep blocks up to four actions across serial
 
 function iceBattle() {
   const doma = fighter("Player 1");
-  doma.character.movePool = getLocalCharacters().find(c => c.id === 8).movePool;
+  doma.character.movePool = getLocalCharacters().find(c => c.name === "Doma").movePool;
   const enemy = deckid => ({ ...fighter("Player 2"), deckid });
   return { round: 1, player1Deck: [doma], player2Deck: ["a","b","c","d"].map(enemy) };
 }
 
-function castIce(state, id) {
+function iceTurn(state, id) {
   const actor = state.player1Deck[0];
   const move = actor.character.movePool.find(m => m.id === id);
   const target = move.target === "SELF" ? actor : state.player2Deck[0];
   return processTurn(JSON.parse(JSON.stringify(state)), [{
     player: actor.player, deckid: actor.deckid, move,
     targets: [{ player: target.player, targetIndex: 0, deckid: target.deckid }],
-  }]).newState;
+  }]);
+}
+
+function castIce(state, id) {
+  return iceTurn(state, id).newState;
 }
 
 test("Frozen Lotuses blooms on the opposing side, refreshes and expires independently", () => {
@@ -712,11 +716,21 @@ test("Frozen Heaven boosts ice damage and chips active enemies for exactly three
   t.mock.method(Math, "random", () => 0.5);
   const start = iceBattle();
   const base = 200 - castIce(start, 36).player2Deck[0].currentHP;
-  let state = castIce(start, 38);
+  const storm = iceTurn(start, 38);
+  let state = storm.newState;
+  const cast = storm.log.findIndex(entry => entry.weatherUpdate?.kind === "blizzard");
+  assert.ok(cast >= 0);
+  assert.deepEqual(storm.log[cast].weatherUpdate, state.field.weather);
+  assert.deepEqual(storm.log.slice(cast+1).filter(e => e.hailHit).map(e => e.hailHit),
+    state.player2Deck.slice(0, 2).map(c => c.deckid));
   assert.deepEqual(state.player2Deck.map(c => c.currentHP), [188,188,200,200]);
   state = castIce(state, 36);
   assert.equal(state.player2Deck[0].currentHP, 176 - Math.floor(base * 1.2));
-  state = processTurn(state, []).newState;
+  const last = processTurn(state, []);
+  state = last.newState;
+  const expired = last.log.findIndex(e => e.weatherUpdate === null);
+  assert.equal(last.log.slice(0, expired).filter(e => e.hailHit).length, 2);
+  assert.ok(expired > 0);
   assert.equal(state.field.weather, undefined);
   state = processTurn(state, []).newState;
   assert.equal(state.player1Deck[0].currentHP, 200);
@@ -1014,10 +1028,24 @@ test("Volcanic Rock hits both enemy slots and applies its Defense roll per targe
   assert.ok(cards.every(c => c.currentHP < 200 && c.statStages.defense === -1));
 });
 
+test("Compass Needle animates once over the caster without a field or damage animation", () => {
+  const actor = fighter("Player 1");
+  actor.character.movePool = getLocalCharacters().find(c => c.id === 3).movePool;
+  const { log, newState } = processTurn({round:1, player1Deck:[actor], player2Deck:[fighter("Player 2")]},
+    [actionBy(actor, {id:18}, actor)]);
+  const cues = log.filter(e => e.castAnimation === "compass_needle");
+  assert.equal(cues.length, 1);
+  assert.equal(cues[0].actorDeckid, actor.deckid);
+  assert.equal(cues[0].type, "move");
+  assert.ok(!log.some(e => e.fieldAnimation || e.strikeAnimation));
+  assert.equal(newState.player1Deck[0].statStages.attack, 1);
+  assert.equal(newState.player1Deck[0].statStages.speed, 1);
+});
+
 for (const [fighterId, moveId, animation] of [
-  [7, 32, "giant_punch"], [4, 17, "violet_nova"], [2, 4, "fire_arrow"], [6, 27, "spiral_sphere"],
-  [8, 36, "ice_fan"], [9, 39, "serious_punch"], [2, 49, "black_flash"], [4, 49, "black_flash"],
-  [4, 10, "lapse_blue"], [4, 19, "reversal_red"],
+  [7, 32, "giant_punch"], [1, 17, "violet_nova"], [2, 4, "fire_arrow"], [6, 27, "spiral_sphere"],
+  [4, 36, "ice_fan"], [9, 39, "serious_punch"], [2, 49, "black_flash"], [1, 49, "black_flash"],
+  [3, 20, "annihilation_type"], [1, 10, "lapse_blue"], [1, 19, "reversal_red"],
 ]) {
   test(animation + " follows the resolved hit, including substitutes, but never a miss", t => {
     let roll = .5;
@@ -1048,7 +1076,7 @@ test("Black Flash multiplies the user's crit chance and boosts both offenses onl
   let roll = 0;
   t.mock.method(Math, "random", () => roll);
   const users = getLocalCharacters().filter(c => c.movePool.some(m => m.id === 49));
-  assert.deepEqual(users.map(c => c.id).sort(), [2, 4]);
+  assert.deepEqual(users.map(c => c.id).sort(), [1, 2]);
   for (const user of users) {
     const actor = fighter("Player 1"), target = fighter("Player 2");
     actor.character.abilities = user.abilities;
@@ -1059,7 +1087,7 @@ test("Black Flash multiplies the user's crit chance and boosts both offenses onl
     const run = () => processTurn({round:1, player1Deck:[actor], player2Deck:[target]},
       [actionBy(actor, {id:49}, target)]);
     assert.equal(flash.animation, "black_flash");
-    const chance = (1/16 + (user.id === 4 ? .2 : 0)) * 1.5;
+    const chance = (1/16 + (user.name === "Satoru Gojo" ? .2 : 0)) * 1.5;
     for (roll of [chance - .00001, chance, .6999]) {
       const { log, newState } = run();
       assert.equal(log.some(e => e.type === "crit"), roll < chance);
@@ -1077,4 +1105,40 @@ test("Black Flash multiplies the user's crit chance and boosts both offenses onl
     assert.equal(miss.player1Deck[0].statStages.spAttack, 0);
     assert.equal(miss.player1Deck[0].moveCooldowns["Black Flash"], undefined);
   }
+});
+
+test("Hailstorm starts on lead, coexists with Regeneration and refreshes on re-entry", () => {
+  const start = iceBattle();
+  const doma = start.player1Deck[0];
+  doma.character.abilities = getLocalCharacters().find(c => c.name === "Doma").abilities;
+  doma.currentHP = doma.currentStats.hp = 150;
+  start.player1Deck.push(...["ally","reserve"].map(deckid => ({...fighter("Player 1"), deckid})));
+  const opening = triggerBattleStartSwitchIns(start);
+  const weather = { kind:"blizzard", owner:"Player 1", caster:doma.deckid, until:3 };
+  assert.deepEqual(opening.newState.field.weather, weather);
+  assert.deepEqual(opening.log.find(e => e.type === "ability").weatherUpdate, weather);
+  const tick = processTurn(opening.newState, []).newState;
+  assert.equal(tick.player1Deck[0].currentHP, 160);
+  assert.equal(tick.player2Deck[0].currentHP, 188);
+  const swap = state => processTurn(state, [{actionType:"swap", player:"Player 1",
+    deckid:state.player1Deck[0].deckid, swapTarget:{activeIndex:0, benchIndex:0, benchDeckid:state.player1Deck[2].deckid}}]).newState;
+  const away = swap(tick);
+  assert.deepEqual(away.field.weather, weather);
+  const back = swap(away);
+  assert.equal(back.field.weather.until, 5);
+  assert.equal(back.player2Deck[0].currentHP, 164);
+});
+
+test("Hailstorm on replacement follows hazard damage and requires surviving entry", () => {
+  const start = castIce(iceBattle(), 35);
+  start.phase = "REPLACING";
+  const [out,,reserve] = start.player2Deck;
+  reserve.character.abilities = getLocalCharacters().find(c => c.name === "Doma").abilities;
+  out.currentHP = out.currentStats.hp = 0;
+  const result = replaceFainted(structuredClone(start), [], ["c"]);
+  assert.deepEqual(result.newState.field.weather, {kind:"blizzard",owner:"Player 2",caster:"c",until:4});
+  assert.equal(result.newState.round, 2);
+  assert.ok(result.log.findIndex(e => e.weatherUpdate) > result.log.findIndex(e => e.hpUpdates));
+  reserve.currentStats.hp = reserve.currentHP = 20;
+  assert.equal(replaceFainted(start, [], ["c"]).newState.field.weather, undefined);
 });

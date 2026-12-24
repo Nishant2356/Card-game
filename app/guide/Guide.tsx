@@ -3,7 +3,9 @@
 import { TypeBadge, TypeMatchups } from "@/components/CombatType";
 import { combatTypes, matchup, strengths, typeMultiplier, type CombatType } from "@/socket-server/src/battleEngine/combatTypes";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Blizzard } from "@/components/Blizzard";
+import { FrozenLotuses } from "@/components/FrozenLotuses";
 import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, RotateCcw, Swords } from "lucide-react";
 import { battleStats, getStatValue, hitChance } from "@/lib/battleEngine/statStages";
 import { DomainField } from "@/components/DomainField";
@@ -69,6 +71,55 @@ function Portrait({ fighter }: {fighter:Fighter}) {
     <img src={fighter.image} alt="" onError={e=>{e.currentTarget.hidden=true}}/>
     <span>{fighter.name}</span>
   </div>;
+}
+
+function IceField({storm, roster}:{storm:boolean; roster:Fighter[]}) {
+  const [step,setStep] = useState(0);
+  const hit = useRef<{target:string; time:number} | null>(null);
+  const expired = storm && step === 3;
+  const advance = () => {
+    hit.current = storm && !expired ? {target:"left", time:performance.now()} : null;
+    setStep(expired || !storm && step ? 0 : step+1);
+  };
+  const hp = storm ? 160-step*10 : step ? 140 : 160;
+  return <>
+    <div className="practice ice-lab">
+      <small>{storm ? "Weather · 3 turns" : "Entry hazard · 4 turns"}</small>
+      <b>{storm ? "Blizzard" : "Frozen Lotuses"}</b>
+      <div className="duel-field ice-preview" data-weather={storm && !expired ? "blizzard" : undefined}>
+        {storm ? !expired && <Blizzard hit={hit}/> : <FrozenLotuses until={4} position="top"/>}
+        {["left","right"].map((side,i) => {
+          const fighter = roster[i === 0 && !storm && step ? 2 : i];
+          const value = i && !storm ? 160 : hp;
+          return <div key={side} className="ice-fighter" data-fighter={side}>
+            <Portrait key={fighter.name} fighter={fighter}/>
+            <div className="ice-health"><i style={{width: value/1.6+"%"}}/></div>
+            {value} HP
+          </div>;
+        })}
+      </div>
+      <div className="ice-controls">
+        <span role="status">{storm ? expired ? "Blizzard ended" : (3-step)+" turns left" : step ? "Speed −1" : "Speed ±0"}</span>
+        <button onClick={advance}>{expired || (!storm && step) ? <><RotateCcw size={15}/> Replay</> : storm ? "End turn" : "Switch fighter"}</button>
+      </div>
+      <p>{storm ? "Both rivals start at 160 HP. End a turn to see each lose 10 HP." :
+        "Switch in a reserve with 160 HP. Only the incoming fighter loses 20 HP and one Speed stage."}</p>
+    </div>
+    {storm ? <>
+      <h3>How the storm starts</h3>
+      <p>Doma’s <strong>Hailstorm</strong> starts Blizzard whenever he enters, including the opening lineup, a switch or a forced replacement. He must survive entry hazards first. His Regeneration still restores 5% of his max HP at turn end.</p>
+      <p><strong>Frozen Heaven</strong> lets Doma summon Blizzard while he’s already active. Both triggers start a fresh three-turn timer, including the current turn. Only the latest storm applies.</p>
+      <h3>While it’s snowing</h3>
+      <p>The caster’s ice attacks deal <strong>20% more damage</strong>. At each turn end, both active opponents lose <strong>1/16 of their max HP</strong> (6.25%), rounded down with a minimum of 1 HP. Allies and reserves are safe.</p>
+      <p>Switching out the caster leaves the storm in place. It clears after the third damage tick. Blizzard and Frozen Lotuses can be active together.</p>
+    </> : <>
+      <h3>Who gets hit?</h3>
+      <p>Doma plants Frozen Lotuses across both opposing slots. Fighters already on the field are safe until they leave and return. Each incoming opponent loses <strong>1/8 of their max HP</strong> (12.5%), rounded down with a minimum of 1 HP. Survivors lose <strong>one Speed stage</strong>.</p>
+      <p>Voluntary switches, forced switches and replacements after a knockout all trigger the trap. Damage happens before entry abilities. If it knocks out a fighter, another healthy reserve must enter if available.</p>
+      <h3>How long does it last?</h3>
+      <p>The trap covers the next four turns after the cast. It stays when Doma leaves and can trigger on every entry. Recasting resets the timer without stacking damage. A fighter’s Speed drop lasts until they switch out or reset their stages.</p>
+    </>}
+  </>;
 }
 
 function Lab({page,roster}:{page:number;roster:Fighter[]}) {
@@ -146,10 +197,12 @@ function Lab({page,roster}:{page:number;roster:Fighter[]}) {
     case 6:return <>
       <p>Some effects follow a fighter. Others stay on a slot or an entire side. Switch carefully.</p>
       {options(["Infinite Void","Shrine","Lotuses","Blizzard"])}
-      {pick<2&&<div className="domain-demo"><DomainField effect={pick?"malevolent_shrine":"infinite_void"}/></div>}
-      <div className="practice"><small>{["Fighter · stat stages","Position · 3 turns","Side · 4 turns","Weather · 3 turns"][pick]}</small>
-      <p>{["Infinite Void lowers Attack, Special Attack and Speed by one stage on each hit. Its visual lasts four turns. The stat drops stay until switching or a stage reset.","Shrine marks both enemy slots. Starting this turn, each occupant loses 15% of max HP at turn end. Switching changes who takes the hit.","Frozen Lotuses costs each incoming enemy 1/8 max HP and one Speed stage, including forced replacements. Recasting refreshes the trap.","Frozen Heaven starts Blizzard immediately. Active enemies lose 1/16 max HP at each turn end. The caster’s ice moves deal 20% more damage. New weather replaces old weather."][pick]}</p></div>
+      {pick>=2 ? <IceField key={pick} roster={roster} storm={pick===3}/> : <>
+      <div className="domain-demo"><DomainField effect={pick?"malevolent_shrine":"infinite_void"}/></div>
+      <div className="practice"><small>{["Fighter · stat stages","Position · 3 turns"][pick]}</small>
+      <p>{["Infinite Void lowers Attack, Special Attack and Speed by one stage on each hit. Its visual lasts four turns. The stat drops stay until switching or a stage reset.","Shrine marks both enemy slots. Starting this turn, each occupant loses 15% of max HP at turn end. Switching changes who takes the hit."][pick]}</p></div>
       <p>Domain visuals start on a hit. The newest visual takes the foreground. Earlier effects still follow their own timers.</p>
+      </>}
     </>;
     case 7:return <TypeLab/>;
     default:return <>

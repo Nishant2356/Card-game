@@ -4,15 +4,17 @@ import { io, Socket } from 'socket.io-client';
 
 export const useSocket = () => {
   const path = usePathname();
-  const solo = process.env.NEXT_PUBLIC_ANDROID === "1" || path.startsWith("/solo");
+  const multiplayer = ["/create-room-page", "/join-room-page", "/waiting-room", "/battle-preparation", "/battle-page"]
+    .includes(path.replace(/\/$/, ""));
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    if (solo) return;
+    if (!multiplayer) return;
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:3001';
     const socketIo = io(socketUrl, {
       reconnection: true,
-      reconnectionAttempts: 5,
+      // Native clients connect directly over secure WebSocket without HTTP polling.
+      ...(process.env.NEXT_PUBLIC_ANDROID === "1" && { transports: ["websocket"] }),
       reconnectionDelay: 1000,
     });
 
@@ -29,7 +31,7 @@ export const useSocket = () => {
     return () => {
       socketIo.disconnect();
     };
-  }, [solo]);
+  }, [multiplayer]);
 
-  return solo ? null : socket;
+  return multiplayer ? socket : null;
 };

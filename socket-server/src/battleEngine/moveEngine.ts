@@ -1,3 +1,4 @@
+import { blizzard } from "./field";
 import type { BattleField, BattleCard, BattleLogEntry, Move, SelectedMove } from "../types";
 import { createDefaultStatStages, recalcCurrentStats } from "./statStages";
 
@@ -140,9 +141,8 @@ const crystalClone: Handler = actor => {
 };
 
 const frozenHeaven: Handler = (actor, _teams, _targets, move, field, round) => {
-  field.weather = { kind: "blizzard", owner: actor.player, caster: actor.deckid,
-    until: round + (move.duration ?? 3) - 1 };
-  return { type: "effect", sound: "status", message: actor.character.name + " summoned a Blizzard!" };
+  field.weather = blizzard(actor, round, move.duration ?? 3);
+  return { type: "effect", sound: "status", weatherUpdate: field.weather, message: actor.character.name + " summoned a Blizzard!" };
 };
 
 const handlers = new Map<number, Handler>([

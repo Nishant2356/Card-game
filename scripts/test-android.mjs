@@ -24,7 +24,23 @@ try {
     return route.abort();
   });
   await page.goto(base);
-  assert.equal(await page.getByText("Multiplayer").count(),0);
+  const portraits = await page.evaluate(async () => {
+    const load = async path => (await (await fetch(path)).json()).map(c => [c.id, c.image]);
+    const roster = await load("/roster.json");
+    const fighters = await load("/fighters.json");
+    await Promise.all(roster.map(async ([, src]) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+    }));
+    return { roster, fighters };
+  });
+  assert.deepEqual(portraits.roster, portraits.fighters);
+  for (const [id, src] of portraits.roster) {
+    assert.notEqual(src, "/images/fighters/" + id + ".svg", "Missing portrait for fighter " + id);
+  }
+  console.log("Offline portraits decoded:", portraits.roster.length);
+  assert.equal(await page.getByRole("button",{name:"Multiplayer"}).count(),1);
   await page.getByText("Single Player").click();
   await page.getByRole("button",{name:"Select characters"}).click();
   const cards = page.locator(".fighter-grid [role=button][aria-pressed]");

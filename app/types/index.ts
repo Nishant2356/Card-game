@@ -413,12 +413,15 @@ export type BattleLogSound =
 export type FieldAnimation = { name: string; until: number; side?: PlayerType };
 
 export type BattleLogEntry = {
+  castAnimation?: "compass_needle";
   strikeAnimation?: import("../../socket-server/src/battleEngine/strikeAnimations").StrikeAnimation;
   shattersIce?: boolean;
   stageUpdates?: { deckid: string; stat: StatName; delta: number }[];
   effectiveness?: number;
   fieldAnimation?: FieldAnimation;
   lotusExpired?: PlayerType;
+  weatherUpdate?: BattleField["weather"] | null;
+  hailHit?: string;
   statusUpdate?: { deckid: string; status: StatusCondition };
   substituteUpdate?: { deckid: string; hp: number };
   type: "move" | "effect" | "ability" | "faint" | "miss" | "swap" | "crit" | "status";

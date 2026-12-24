@@ -12,11 +12,12 @@ if (existsSync(stage)) {
 }
 mkdirSync(stage);
 writeFileSync(marker, "");
-const omit = new Set(["api","admin-entry","generated","create-room-page","join-room-page","waiting-room"]);
+const omit = new Set(["api","admin-entry","generated"]);
 for (const source of ["app","components","lib","hooks","context","public","socket-server/src",
   "prisma/backup-db.json","postcss.config.mjs","tsconfig.json","package.json"]) {
   cpSync(source, join(stage, source), { recursive: true,
-    filter: path => ![...omit].some(dir => resolve(path) === resolve("app",dir))
+    filter: path => resolve(path) !== resolve("public/sounds/background/background_music.mp3") &&
+      ![...omit].some(dir => resolve(path) === resolve("app",dir))
   });
 }
 writeFileSync(join(stage,"next.config.mjs"), `export default {
@@ -26,13 +27,24 @@ writeFileSync(join(stage,"next.config.mjs"), `export default {
 // Only the staged database is changed. The website keeps its live artwork URLs.
 const dbPath = join(stage, "prisma/backup-db.json");
 const db = JSON.parse(readFileSync(dbPath, "utf8"));
+const webImages = Object.fromEntries(db.characters.map(c => [c.name, c.image]));
 const art = join(stage, "public/images/fighters");
 mkdirSync(art, { recursive: true });
+const shortNames = new Map([
+  ["Satoru Gojo", "gojo"],
+  ["Muzan Kibutsuji", "muzan"],
+  ["Monkey D. Luffy", "luffy"],
+  ["Gyomei Himejima", "gyomei"],
+]);
 for (const fighter of db.characters) {
-  const local = ["webp","png","jpg","jpeg","avif"].map(ext => fighter.id+"."+ext)
-    .find(file => existsSync(join(art, file)));
+  const name = fighter.name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  const stems = ["/images/characters/"+name];
+  if (shortNames.has(fighter.name)) stems.push("/images/characters/"+shortNames.get(fighter.name));
+  stems.push("/images/fighters/"+fighter.id);
+  const local = stems.flatMap(stem => ["webp","png","jpg","jpeg","avif"].map(ext => stem+"."+ext))
+    .find(path => existsSync(join(stage, "public", path)));
   if (local) {
-    fighter.image = "/images/fighters/"+local;
+    fighter.image = local;
     continue;
   }
   if (fighter.image?.startsWith("/") && !fighter.image.startsWith("//") && existsSync(join(stage,"public",fighter.image))) continue;
@@ -58,11 +70,17 @@ for (const [name, data] of [["roster",getRosterCharacters()],["fighters",getLoca
 }
 process.chdir(root);
 const result = spawnSync(process.execPath,[resolve("node_modules/next/dist/bin/next"),"build"], {
-  cwd: stage, stdio:"inherit", env: { ...process.env, NEXT_PUBLIC_ANDROID:"1" }
+  cwd: stage, stdio:"inherit", env: { ...process.env, NEXT_PUBLIC_ANDROID:"1",
+    NEXT_PUBLIC_SOCKET_URL: process.env.ANDROID_SOCKET_URL || "https://card-game-f290.onrender.com",
+    NEXT_PUBLIC_FIGHTER_IMAGES: JSON.stringify({
+      web: webImages,
+      local: Object.fromEntries(db.characters.map(c => [c.name, c.image])),
+    }) }
 });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
-for (const path of ["index.html","solo/index.html","solo/battle/index.html","guide/index.html",
+for (const path of ["index.html","create-room-page/index.html","join-room-page/index.html","waiting-room/index.html",
+  "battle-preparation/index.html","battle-page/index.html","solo/index.html","solo/battle/index.html","guide/index.html",
   "winner-page/index.html","roster.json","fighters.json"]) {
   if (!existsSync(join(stage,"out",path))) throw Error("Missing Android asset " + path);
 }

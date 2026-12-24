@@ -7,15 +7,18 @@
 import {
   AbilityHookType,
   BattleCard,
+  BattleField,
   BattleLogEntry,
   Move,
   StatName,
   StatusCondition,
 } from "../types";
+import { blizzard } from "./field";
 import { getAbilityDefinition, resolveAbilityId } from "../constants/abilities";
 import { applyStatStage, MAX_STAGE, recalcCurrentStats } from "./statStages";
 
 export type AbilityEffectResult = {
+  weather?: BattleField["weather"];
   triggered: boolean;
   prevented: boolean;
   statStageChanges: { frame: number; deckid: string; stat: StatName; stages: number }[];
@@ -89,7 +92,7 @@ export function abilityBattleEffects(ctx: AbilityHookContext): AbilityEffectResu
     if (ctx.card.currentHP <= 0 && ctx.hook === "ON_CONTACT" && abilityId !== "rough_body") continue;
     switch (ctx.hook) {
       case "ON_SWITCH_IN":
-        handleOnSwitchIn(ctx.card, abilityId, ctx.allActiveCards ?? [], result);
+        handleOnSwitchIn(ctx.card, abilityId, ctx.allActiveCards ?? [], result, ctx.round ?? 1);
         break;
 
       case "IMMUNITY":
@@ -154,9 +157,18 @@ function handleOnSwitchIn(
   card: BattleCard,
   abilityId: string,
   allActiveCards: BattleCard[],
-  result: AbilityEffectResult
+  result: AbilityEffectResult,
+  round: number
 ) {
   switch (abilityId) {
+    case "hailstorm":
+      result.triggered = true;
+      result.weather = blizzard(card, round);
+      result.logEntries.push({
+        type: "ability", actorDeckid: card.deckid, weatherUpdate: result.weather,
+        message: card.character.name + "'s Hailstorm summoned a Blizzard!",
+      });
+      break;
     case "boredom":
       boredomChange(card, -3 - card.statStages.attack, result);
       break;
@@ -182,7 +194,7 @@ function handleOnSwitchIn(
         message: `Shadow Swap! ${card.character.name} copied ${other.character.name}'s ${card.copiedAbility.name}!`,
         delay: 1750,
       });
-      handleOnSwitchIn(card, id, allActiveCards, result);
+      handleOnSwitchIn(card, id, allActiveCards, result, round);
       break;
     }
     case "intimidate": {

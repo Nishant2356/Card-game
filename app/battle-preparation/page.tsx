@@ -1,4 +1,5 @@
 "use client";
+import { portrait } from "@/lib/portrait";
 
 import Link from "next/link";
 import { Sparks } from "@/components/ArenaFrame";
@@ -62,7 +63,9 @@ export default function BattlePreparation() {
     };
 
     const handleTeamSelected = (incomingTeams: any[]) => {
-      setTeams(incomingTeams);
+      setTeams(incomingTeams.map(team => ({
+        ...team, characters: team.characters.map((c: any) => portrait(c, "local")),
+      })));
     };
 
     const handleGoToBattle = (confirmedTeams: any[]) => {
@@ -88,7 +91,7 @@ export default function BattlePreparation() {
 
   const handleConfirmSelection = (player: string, characters: any[]) => {
     if (solo) setTeams(prev => [...prev.filter(t => t.player !== player), { player, characters }]);
-    else socket?.emit("teamSelected", { characters, roomId: myRoomId });
+    else socket?.emit("teamSelected", { characters: characters.map(c => portrait(c, "web")), roomId: myRoomId });
     setOpenModal(false);
   };
 
@@ -105,9 +108,7 @@ export default function BattlePreparation() {
       router.push("/solo/battle");
       return;
     }
-    localStorage.setItem("battleTeams", JSON.stringify(teams));
-    socket?.emit("goToBattle", myRoomId);
-    router.push("/battle-page");
+    if (socket?.connected) socket.emit("goToBattle", myRoomId);
   };
 
   return (

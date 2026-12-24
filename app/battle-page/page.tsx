@@ -1,14 +1,16 @@
 
 "use client";
 
+import { portrait } from "@/lib/portrait";
 import { BattleJournal, LiveNotice, saveBattle } from "@/components/BattleJournal";
 import { createBattleAudio } from "@/lib/battleEngine/battleAudio";
 import { battleNote, eventDuration, type BattleNote } from "@/socket-server/src/battleEngine/playback";
+import { Blizzard } from "@/components/Blizzard";
 import { FrozenLotuses } from "@/components/FrozenLotuses";
 import { StatFlow, type StatFrame } from "@/components/StatFlow";
 import { Sparks } from "@/components/ArenaFrame";
 import { DomainField, activeDomain, domainFor } from "@/components/DomainField";
-import { Menu, Shield, Swords } from "lucide-react";
+import { Shield, Swords } from "lucide-react";
 import { TargetDetails, SelectedMove, Deck, GameState, BattleLogEntry } from "../types";
 import { useState, useEffect, useRef } from "react";
 import BattleCard from "@/components/BattleCard/page";
@@ -17,6 +19,7 @@ import DeckModal from "../../components/modals/DeckModal";
 import toast, { Toaster } from "react-hot-toast";
 import { v4 as uuidv4 } from 'uuid';
 import { botActions, botReplacements, switchAction } from "@/lib/battleEngine/bot";
+import { playCompass } from "@/lib/battleEngine/compassArt";
 import { queueStrike } from "@/lib/battleEngine/shardStrike";
 import { usePathname, useRouter } from "next/navigation";
 import TargetSelectionModal from "../../components/modals/TargetSelectionModal";
@@ -74,12 +77,13 @@ export default function BattlePage() {
   const shardCanvas = useRef<HTMLCanvasElement>(null);
   const cancelStrike = useRef<ReturnType<typeof queueStrike>>(undefined);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(true);
   const [domain, setDomain] = useState<ReturnType<typeof activeDomain>>();
   const [lotuses, setLotuses] = useState<NonNullable<GameState["fieldAnimations"]>>([]);
+  const hail = useRef<{ target: string; time: number } | null>(null);
   const [field, setField] = useState<GameState["field"]>();
-  const [player1Deck, setPlayer1Deck] = useState<Deck[]>([]);
-  const [player2Deck, setPlayer2Deck] = useState<Deck[]>([]);
+  const [firstDeck, setPlayer1Deck] = useState<Deck[]>([]);
+  const [secondDeck, setPlayer2Deck] = useState<Deck[]>([]);
   const [replacing, setReplacing] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
   const [teamsLoaded, setTeamsLoaded] = useState(false);
@@ -118,15 +122,31 @@ export default function BattlePage() {
 
   useEffect(() => {
     const music = new Audio();
-    music.preload = "none";
-    music.src = "/sounds/background/background_music.mp3";
+    music.src = "/sounds/background/hermit_battle_theme.mp3";
     music.loop = true;
     music.volume = 0.5;
-    music.onplaying = () => setIsMusicPlaying(true);
+    const stopRetry = () => {
+      window.removeEventListener("click", retry);
+      window.removeEventListener("keydown", retry);
+    };
+    const retry = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('[aria-label="Battle music"]')) return;
+      if (music.paused) void music.play().catch(() => {});
+    };
+    music.onplaying = () => { stopRetry(); setIsMusicPlaying(true); };
     music.onpause = () => setIsMusicPlaying(false);
     audioRef.current = music;
+    void music.play().catch(error => {
+      if (audioRef.current !== music || !music.paused) return;
+      setIsMusicPlaying(false);
+      if (error.name === "NotAllowedError") {
+        window.addEventListener("click", retry);
+        window.addEventListener("keydown", retry);
+      }
+    });
 
     return () => {
+      stopRetry();
       music.onplaying = null;
       music.onpause = null;
       music.pause();
@@ -188,7 +208,7 @@ export default function BattlePage() {
             return {
               deckid: uuidv4(),
               player: team.player,
-              character: { ...fullChar, selectedMoves },
+              character: { ...(myRoomId ? portrait(fullChar, "web") : fullChar), selectedMoves },
               maxHP: fullChar?.stats?.hp || 100,
               currentStats: { ...fullChar?.stats }
             };
@@ -217,6 +237,10 @@ export default function BattlePage() {
   }, [myRoomId, solo, router]);
 
 
+  const localDeck = (deck: Deck[]) => !myRoomId || process.env.NEXT_PUBLIC_ANDROID !== "1" ? deck :
+    deck.map(card => ({ ...card, character: portrait(card.character, "local") }));
+  const player1Deck = localDeck(firstDeck);
+  const player2Deck = localDeck(secondDeck);
   const player1Active = player1Deck.slice(0, 2);
   const player1Benched = player1Deck.slice(2);
   const player2Active = player2Deck.slice(0, 2);
@@ -421,6 +445,15 @@ export default function BattlePage() {
   };
 
   const applyFrame = (entry: BattleLogEntry, elapsed = 0) => {
+    if (entry.castAnimation === "compass_needle" && entry.actorDeckid && elapsed < eventDuration(entry)) {
+      cancelStrike.current?.();
+      cancelStrike.current = playCompass(shardCanvas.current, entry.actorDeckid, elapsed);
+    }
+    const weather = entry.weatherUpdate;
+    if (weather !== undefined) {
+      setField(prev => ({ lotusUntil: {}, ...prev, weather: weather ?? undefined }));
+    }
+    if (entry.hailHit) hail.current = { target: entry.hailHit, time: performance.now() - elapsed };
     const scene = entry.fieldAnimation;
     if (scene?.name === "frozen_lotuses" && scene.side) {
       setLotuses(prev => [...prev.filter(item => item.side !== scene.side), scene]);
@@ -708,7 +741,19 @@ export default function BattlePage() {
           </div>
 
           <BattleJournal notes={notes}/>
-          <button type="button" className="deck-trigger" aria-label="Open your deck" aria-haspopup="dialog" aria-expanded={deckOpen} disabled={!mapPlayer || replacing || processingMoves} onClick={() => setDeckOpen(true)}><Menu size={19}/><span>Deck</span></button>
+          <button type="button" className="deck-trigger" aria-label="Open your deck" aria-haspopup="dialog" aria-expanded={deckOpen} disabled={!mapPlayer || replacing || processingMoves} title="Open your deck" onClick={() => setDeckOpen(true)}>
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+              <g className="deck-cards" fill="#482522">
+                <rect x="5" y="6" width="12" height="16" rx="2" transform="rotate(-18 11 14)"/>
+                <rect x="15" y="6" width="12" height="16" rx="2" transform="rotate(18 21 14)"/>
+                <rect x="10" y="2" width="12" height="17" rx="2" fill="#b53e30"/>
+                <path d="m16 5 2.5 3-2.5 3-2.5-3Z" fill="#fff2dc" stroke="none"/>
+              </g>
+              <path d="M3 13h8l2.5 3h5l2.5-3h8l-2 15H5Z" fill="#58251f"/>
+              <path d="M10 25l3-6h2l-3 6Zm4 0 3-6h2l-3 6Zm4 0 3-6h2l-3 6Z" stroke="none" fill="#ff8761"/>
+            </svg>
+            <span>Deck</span>
+          </button>
           <button
             onClick={toggleMusic}
             aria-label="Battle music" aria-pressed={isMusicPlaying}
@@ -739,7 +784,8 @@ export default function BattlePage() {
               </div>
             </div>
 
-            <div className="duel-field" data-domain={domain?.effect}>
+            <div className="duel-field" data-domain={domain?.effect} data-weather={field?.weather?.kind}>
+              {field?.weather?.kind === "blizzard" && <Blizzard hit={hail} />}
               {domain && <DomainField {...domain} />}
               <div className="battle-formation">
                 <canvas ref={shardCanvas} className="battle-shards" aria-hidden="true" />

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
-import { BookOpen, ChevronsRight, DoorOpen, Plus, Swords, UserRound, UsersRound, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChristmasScene, Greeting, SantaHat } from "./ChristmasScene";
+import { Snowflake, BookOpen, ChevronsRight, DoorOpen, Plus, Swords, UserRound, UsersRound, X } from "lucide-react";
 import "./menu.css";
 
-function Title() {
+function Title({ festive }: { festive: boolean }) {
   return <h1 aria-label="Anime Clash">
     <svg viewBox="-30 -12 496 255" aria-hidden="true" fillRule="evenodd">
       <g transform="translate(49 0) skewX(-15)">
@@ -23,24 +24,37 @@ function Title() {
       </g>
       <defs><linearGradient id="vermilion" x2="0" y2="1"><stop stopColor="#ff6341"/><stop offset="1" stopColor="#ee221b"/></linearGradient></defs>
     </svg>
+    {festive && <SantaHat/>}
   </h1>;
 }
 
 export default function LandingPage() {
   const rooms = useRef<HTMLDialogElement>(null);
-  return <main className="title-screen">
+  const [festive, setFestive] = useState(true);
+  useEffect(() => {
+    try { setFestive(localStorage.getItem("christmasTheme") !== "off"); }
+    catch { /* Storage can be disabled in private browsing. */ }
+  }, []);
+  const toggleTheme = () => {
+    setFestive(!festive);
+    try { localStorage.setItem("christmasTheme", festive ? "off" : "on"); }
+    catch { /* The switch still works for this visit. */ }
+  };
+  return <main className={festive ? "title-screen festive" : "title-screen"}>
     <div className="title-art" aria-hidden="true"/>
-    <div className="cinders" aria-hidden="true">{Array.from({length:48},(_,i)=>
-      <i key={i} style={{left:(i*37%101)+"%",top:(i*61%113)+"%",animationDelay:-i*.87+"s",animationDuration:5+i%9+"s"}}/>)}</div>
+    {festive ? <ChristmasScene/> : <div className="cinders" aria-hidden="true">{Array.from({length:48},(_,i)=>
+      <i key={i} style={{left:(i*37%101)+"%",top:(i*61%113)+"%",animationDelay:-i*.87+"s",animationDuration:5+i%9+"s"}}/>)}</div>}
+    <button className="season-toggle" type="button" role="switch" aria-checked={festive} aria-label="Christmas theme" title="Christmas theme" onClick={toggleTheme}><Snowflake size={21}/><span/></button>
     <Link className="book-link" href="/guide" aria-label="Game guide" title="Game guide"><BookOpen/></Link>
     <section>
-      <Title/>
+      <Title festive={festive}/>
+      {festive && <Greeting/>}
       <div className="mode-list">
         <Link href="/solo"><UserRound/>Single Player<ChevronsRight/></Link>
-        {process.env.NEXT_PUBLIC_ANDROID !== "1" && <button onClick={()=>rooms.current?.showModal()} aria-haspopup="dialog"><UsersRound/>Multiplayer<ChevronsRight/></button>}
+        <button onClick={()=>rooms.current?.showModal()} aria-haspopup="dialog"><UsersRound/>Multiplayer<ChevronsRight/></button>
       </div>
     </section>
-    {process.env.NEXT_PUBLIC_ANDROID !== "1" && <dialog ref={rooms} aria-labelledby="room-title" onClick={e=>{if(e.target===rooms.current) rooms.current?.close()}}>
+    <dialog ref={rooms} aria-labelledby="room-title" onClick={e=>{if(e.target===rooms.current) rooms.current?.close()}}>
       <div>
         <button aria-label="Close" onClick={()=>rooms.current?.close()}><X/></button>
         <Swords color="#ff543c" size={34}/>
@@ -50,6 +64,6 @@ export default function LandingPage() {
           <Link href="/join-room-page"><DoorOpen/>Join room<ChevronsRight/></Link>
         </div>
       </div>
-    </dialog>}
+    </dialog>
   </main>;
 }

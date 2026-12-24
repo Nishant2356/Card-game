@@ -294,14 +294,17 @@ function checkCanAct(
 export function triggerSwitchInForCard(
   enteringCard: BattleCard,
   p1Deck: BattleCard[],
-  p2Deck: BattleCard[]
+  p2Deck: BattleCard[],
+  field: BattleField,
+  round: number
 ): BattleLogEntry[] {
   const allActive = [...p1Deck.slice(0, 2), ...p2Deck.slice(0, 2)];
   const result = abilityBattleEffects({
-    hook: "ON_SWITCH_IN",
+    hook: "ON_SWITCH_IN", round,
     card: enteringCard,
     allActiveCards: allActive,
   });
+  if (result.weather) field.weather = result.weather;
   return applyAbilityResult(result, [...p1Deck, ...p2Deck]);
 }
 
@@ -325,9 +328,10 @@ export function triggerBattleStartSwitchIns(
   );
 
   const log: BattleLogEntry[] = [];
+  const field: BattleField = structuredClone(currentState.field ?? { lotusUntil: {} });
   for (const card of allActive) {
     if (card.currentHP <= 0) continue;
-    log.push(...triggerSwitchInForCard(card, p1Deck, p2Deck));
+    log.push(...triggerSwitchInForCard(card, p1Deck, p2Deck, field, currentState.round));
   }
 
   const p1Faint = buildFaintMap(p1Deck);
@@ -335,7 +339,7 @@ export function triggerBattleStartSwitchIns(
 
   return {
     newState: {
-      ...currentState,
+      ...currentState, field,
       player1Deck: p1Deck as unknown as Deck[],
       player2Deck: p2Deck as unknown as Deck[],
       faintedPlayer1: p1Faint.map,
@@ -461,10 +465,11 @@ export function replaceFainted(state: GameState, first: string[], second: string
   });
   incoming.sort((a, b) => b.currentStats.speed - a.currentStats.speed);
   const processFaints = trackAllyFaints(p1, p2, log);
-  for (const card of incoming) applyEntryHazards(card, state.field, log);
-  for (const card of incoming) if (card.currentHP > 0) log.push(...triggerSwitchInForCard(card, p1, p2));
+  const field: BattleField = structuredClone(state.field ?? { lotusUntil: {} });
+  for (const card of incoming) applyEntryHazards(card, field, log);
+  for (const card of incoming) if (card.currentHP > 0) log.push(...triggerSwitchInForCard(card, p1, p2, field, state.round));
   processFaints();
-  const newState: GameState = { ...state, player1Deck, player2Deck, ...battleOutcome(p1, p2), log };
+  const newState: GameState = { ...state, field, player1Deck, player2Deck, ...battleOutcome(p1, p2), log };
   return { newState, log };
 }
 
@@ -506,7 +511,7 @@ export function processTurn(
       deckUpdates: structuredClone({ player1Deck: p1Deck, player2Deck: p2Deck }) as unknown as BattleLogEntry["deckUpdates"],
     });
     applyEntryHazards(entering, field, log);
-    if (entering.currentHP > 0) log.push(...triggerSwitchInForCard(entering, p1Deck, p2Deck));
+    if (entering.currentHP > 0) log.push(...triggerSwitchInForCard(entering, p1Deck, p2Deck, field, currentState.round));
     processFaints();
   }
 
@@ -605,7 +610,9 @@ export function processTurn(
     const onConnected = () => {
       if (move.moveSound) announcement.moveSound = move.moveSound;
       const name = move.animation?.trim();
-      if (name && !strikeAnimation) {
+      if (animation === "compass_needle") {
+        announcement.castAnimation = animation;
+      } else if (name && !strikeAnimation) {
         // Entry hazards start counting after the cast round. The trap owns its expiry.
         if (animation === "frozen_lotuses") {
           const side = attacker.player === "Player 1" ? "Player 2" : "Player 1";

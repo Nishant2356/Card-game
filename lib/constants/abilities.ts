@@ -143,6 +143,12 @@ export const ABILITIES = {
     description: "While active, reset all your stat boosts and penalties except evasion at the end of every fifth round.",
     hooks: ["ON_TURN_END"],
   },
+  hailstorm: {
+    id: "hailstorm",
+    name: "Hailstorm",
+    description: "On entry, summon or refresh Blizzard for 3 turns. Active foes lose 1/16 of max HP at each turn end. Your ice moves deal 20% more damage.",
+    hooks: ["ON_SWITCH_IN"],
+  },
   regeneration: {
     id: "regeneration",
     name: "Regeneration",

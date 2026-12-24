@@ -2,55 +2,62 @@
   "characters": [
     {
       "id": 1,
-      "name": "Sung Jinwoo",
-      "title": "Shadow Monarch",
-      "universe": "Solo Leveling",
-      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7DZ4klX5paGQgHsDvjMSKgSg5N7LfRb-wmFOsBJEMh-RdOTJWmBLZW3U&s=10",
-      "description": "starting out as a weak E-Rank South Korean Hunter before becoming the second Shadow Monarch and humanity's strongest fighter",
+      "name": "Satoru Gojo",
+      "title": "Jujutsu Sorcerer",
+      "universe": "Jujutsu Kaisen",
+      "image": "https://4kwallpapers.com/images/walls/thumbs_3t/9292.jpg",
+      "description": "The strongest sorcerer alive, wielding the Limitless and Six Eyes.",
       "stats": {
-        "hp": 100,
-        "attack": 140,
+        "hp": 90,
+        "attack": 100,
         "defense": 90,
-        "spAttack": 100,
-        "spDefense": 90,
-        "speed": 140
+        "spAttack": 150,
+        "spDefense": 140,
+        "speed": 100
       },
       "movePool": [
         {
-          "id": 21,
-          "name": "Shadow Extraction"
+          "id": 10,
+          "name": "Lapse: Blue"
         },
         {
-          "id": 22,
-          "name": "Dragon's Fear"
+          "id": 19,
+          "name": "Reversal: Red"
         },
         {
-          "id": 23,
-          "name": "Stealth"
+          "id": 17,
+          "name": "Hollow Purple"
         },
         {
-          "id": 24,
-          "name": "Dagger Rush"
+          "id": 15,
+          "name": "Infinite Void"
         },
         {
-          "id": 25,
-          "name": "Mutilate"
+          "id": 49,
+          "name": "Black Flash"
         }
       ],
       "abilities": [
         {
-          "id": "shadow_swap",
-          "name": "Shadow Swap",
-          "description": "On entry, copy one ability from a random active opponent until you switch out. The opponent keeps their ability."
+          "id": "six_eyes",
+          "name": "Six Eyes",
+          "description": "Increases critical hit chance by 30%."
+        },
+        {
+          "id": "limitless",
+          "name": "Limitless",
+          "description": "Takes 80% less damage from contact moves."
         }
       ],
       "theme": {
         "glowColor": "rgba(0, 150, 255, 0.7)",
         "borderColor": "cyan",
-        "primaryColor": "#66ccff",
-        "secondaryColor": "#003366"
+        "primaryColor": "#00e6ff",
+        "secondaryColor": "#0033cc"
       },
-      "combatType": "Dominion"
+      "createdAt": "2025-08-05T17:56:15.923Z",
+      "updatedAt": "2025-08-05T17:56:15.923Z",
+      "combatType": "Psyche"
     },
     {
       "id": 2,
@@ -160,61 +167,65 @@
     },
     {
       "id": 4,
-      "name": "Satoru Gojo",
-      "title": "Jujutsu Sorcerer",
-      "universe": "Jujutsu Kaisen",
-      "image": "https://4kwallpapers.com/images/walls/thumbs_3t/9292.jpg",
-      "description": "The strongest sorcerer alive, wielding the Limitless and Six Eyes.",
+      "name": "Doma",
+      "title": "Upper Demon 2",
+      "universe": "Demon Slayer",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQyKafvolsTIAAaesLKzx-Lsx41HF1LfgS88NldmTzQVg&s=10",
+      "description": "fights primarily with cryokinesis (his Blood Demon Art), razor-sharp war fans (tessenjutsu), and top-tier demon physiology",
       "stats": {
-        "hp": 90,
-        "attack": 100,
+        "hp": 120,
+        "attack": 80,
         "defense": 90,
-        "spAttack": 150,
-        "spDefense": 140,
+        "spAttack": 140,
+        "spDefense": 130,
         "speed": 100
       },
       "movePool": [
         {
-          "id": 10,
-          "name": "Lapse: Blue"
+          "id": 6,
+          "name": "Absorption"
         },
         {
-          "id": 19,
-          "name": "Reversal: Red"
+          "id": 34,
+          "name": "Freezing Fog"
         },
         {
-          "id": 17,
-          "name": "Hollow Purple"
+          "id": 35,
+          "name": "Frozen Lotuses"
         },
         {
-          "id": 15,
-          "name": "Infinite Void"
+          "id": 36,
+          "name": "Arctic Execution"
         },
         {
-          "id": 49,
-          "name": "Black Flash"
+          "id": 37,
+          "name": "Crystal Clone"
+        },
+        {
+          "id": 38,
+          "name": "Frozen Heaven"
         }
       ],
       "abilities": [
         {
-          "id": "six_eyes",
-          "name": "Six Eyes",
-          "description": "Increases critical hit chance by 30%."
+          "id": "hailstorm",
+          "name": "Hailstorm",
+          "description": "On entry, summon or refresh Blizzard for 3 turns. Active foes lose 1/16 of max HP at each turn end. Your ice moves deal 20% more damage."
         },
         {
-          "id": "limitless",
-          "name": "Limitless",
-          "description": "Takes 80% less damage from contact moves."
+          "id": "regeneration",
+          "name": "Regeneration",
+          "description": "Regenerates 5% of max HP at the end of every turn."
         }
       ],
       "theme": {
-        "glowColor": "rgba(0, 150, 255, 0.7)",
-        "borderColor": "cyan",
-        "primaryColor": "#00e6ff",
-        "secondaryColor": "#0033cc"
+        "glowColor": "rgba(134, 240, 255, 0.75)",
+        "borderColor": "#b0f8ff",
+        "primaryColor": "#80eaff",
+        "secondaryColor": "#8861db"
       },
-      "createdAt": "2025-08-05T17:56:15.923Z",
-      "updatedAt": "2025-08-05T17:56:15.923Z",
+      "createdAt": "2025-08-05T18:12:25.866Z",
+      "updatedAt": "2025-08-05T18:12:25.866Z",
       "combatType": "Psyche"
     },
     {
@@ -369,61 +380,55 @@
     },
     {
       "id": 8,
-      "name": "Doma",
-      "title": "Upper Demon 2",
-      "universe": "Demon Slayer",
-      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQyKafvolsTIAAaesLKzx-Lsx41HF1LfgS88NldmTzQVg&s=10",
-      "description": "fights primarily with cryokinesis (his Blood Demon Art), razor-sharp war fans (tessenjutsu), and top-tier demon physiology",
+      "name": "Sung Jinwoo",
+      "title": "Shadow Monarch",
+      "universe": "Solo Leveling",
+      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7DZ4klX5paGQgHsDvjMSKgSg5N7LfRb-wmFOsBJEMh-RdOTJWmBLZW3U&s=10",
+      "description": "starting out as a weak E-Rank South Korean Hunter before becoming the second Shadow Monarch and humanity's strongest fighter",
       "stats": {
-        "hp": 120,
-        "attack": 80,
+        "hp": 100,
+        "attack": 140,
         "defense": 90,
-        "spAttack": 140,
-        "spDefense": 130,
-        "speed": 100
+        "spAttack": 100,
+        "spDefense": 90,
+        "speed": 140
       },
       "movePool": [
         {
-          "id": 6,
-          "name": "Absorption"
+          "id": 21,
+          "name": "Shadow Extraction"
         },
         {
-          "id": 34,
-          "name": "Freezing Fog"
+          "id": 22,
+          "name": "Dragon's Fear"
         },
         {
-          "id": 35,
-          "name": "Frozen Lotuses"
+          "id": 23,
+          "name": "Stealth"
         },
         {
-          "id": 36,
-          "name": "Arctic Execution"
+          "id": 24,
+          "name": "Dagger Rush"
         },
         {
-          "id": 37,
-          "name": "Crystal Clone"
-        },
-        {
-          "id": 38,
-          "name": "Frozen Heaven"
+          "id": 25,
+          "name": "Mutilate"
         }
       ],
       "abilities": [
         {
-          "id": "regeneration",
-          "name": "Regeneration",
-          "description": "Regenerates 5% of max HP at the end of every turn."
+          "id": "shadow_swap",
+          "name": "Shadow Swap",
+          "description": "On entry, copy one ability from a random active opponent until you switch out. The opponent keeps their ability."
         }
       ],
       "theme": {
-        "glowColor": "rgba(134, 240, 255, 0.75)",
-        "borderColor": "#b0f8ff",
-        "primaryColor": "#80eaff",
-        "secondaryColor": "#8861db"
+        "glowColor": "rgba(0, 150, 255, 0.7)",
+        "borderColor": "cyan",
+        "primaryColor": "#66ccff",
+        "secondaryColor": "#003366"
       },
-      "createdAt": "2025-08-05T18:12:25.866Z",
-      "updatedAt": "2025-08-05T18:12:25.866Z",
-      "combatType": "Psyche"
+      "combatType": "Dominion"
     },
     {
       "id": 9,
@@ -635,10 +640,6 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 1,
-          "name": "Sung Jinwoo"
-        },
-        {
           "characterid": 2,
           "name": "Sukuna"
         }
@@ -722,10 +723,6 @@
       "animation": "malevolent_shrine",
       "relatedCharacters": [
         {
-          "characterid": 1,
-          "name": "Sung Jinwoo"
-        },
-        {
           "characterid": 2,
           "name": "Sukuna"
         }
@@ -763,12 +760,12 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 5,
-          "name": "Muzan Kibutsuji"
+          "characterid": 4,
+          "name": "Doma"
         },
         {
-          "characterid": 8,
-          "name": "Doma"
+          "characterid": 5,
+          "name": "Muzan Kibutsuji"
         }
       ],
       "description": "Strike one target and recover half the HP actually lost by the target or its substitute, rounded up. 50 physical power, 95% accuracy. 2-turn cooldown.",
@@ -932,7 +929,7 @@
       "animation": "lapse_blue",
       "relatedCharacters": [
         {
-          "characterid": 4,
+          "characterid": 1,
           "name": "Satoru Gojo"
         }
       ],
@@ -1148,7 +1145,7 @@
       "animation": "infinite_void",
       "relatedCharacters": [
         {
-          "characterid": 4,
+          "characterid": 1,
           "name": "Satoru Gojo"
         }
       ],
@@ -1217,7 +1214,7 @@
       "animation": "violet_nova",
       "relatedCharacters": [
         {
-          "characterid": 4,
+          "characterid": 1,
           "name": "Satoru Gojo"
         }
       ],
@@ -1262,7 +1259,7 @@
       "contact": false,
       "exceptionHandler": null,
       "moveSound": "",
-      "animation": null,
+      "animation": "compass_needle",
       "relatedCharacters": [
         {
           "characterid": 3,
@@ -1302,7 +1299,7 @@
       "animation": "reversal_red",
       "relatedCharacters": [
         {
-          "characterid": 4,
+          "characterid": 1,
           "name": "Satoru Gojo"
         }
       ],
@@ -1336,7 +1333,7 @@
       "contact": true,
       "exceptionHandler": null,
       "moveSound": "annihilation_type.mp3",
-      "animation": null,
+      "animation": "annihilation_type",
       "relatedCharacters": [
         {
           "characterid": 3,
@@ -1377,7 +1374,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 1,
+          "characterid": 8,
           "name": "Sung Jinwoo"
         }
       ],
@@ -1422,7 +1419,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 1,
+          "characterid": 8,
           "name": "Sung Jinwoo"
         }
       ],
@@ -1465,7 +1462,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 1,
+          "characterid": 8,
           "name": "Sung Jinwoo"
         }
       ],
@@ -1501,7 +1498,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 1,
+          "characterid": 8,
           "name": "Sung Jinwoo"
         }
       ],
@@ -1537,7 +1534,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 1,
+          "characterid": 8,
           "name": "Sung Jinwoo"
         }
       ],
@@ -1878,7 +1875,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 8,
+          "characterid": 4,
           "name": "Doma"
         }
       ],
@@ -1919,7 +1916,7 @@
       "animation": "frozen_lotuses",
       "relatedCharacters": [
         {
-          "characterid": 8,
+          "characterid": 4,
           "name": "Doma"
         }
       ],
@@ -1958,7 +1955,7 @@
       "animation": "ice_fan",
       "relatedCharacters": [
         {
-          "characterid": 8,
+          "characterid": 4,
           "name": "Doma"
         }
       ],
@@ -1997,7 +1994,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 8,
+          "characterid": 4,
           "name": "Doma"
         }
       ],
@@ -2036,7 +2033,7 @@
       "animation": null,
       "relatedCharacters": [
         {
-          "characterid": 8,
+          "characterid": 4,
           "name": "Doma"
         }
       ],
@@ -2258,7 +2255,7 @@
       "relatedCharacters": [
         {
           "characterid": 10,
-          "name": "Stone Guardian"
+          "name": "Gyomei Himejima"
         }
       ],
       "description": "Raise your Defense by 2 stages.",
@@ -2298,7 +2295,7 @@
       "relatedCharacters": [
         {
           "characterid": 10,
-          "name": "Stone Guardian"
+          "name": "Gyomei Himejima"
         }
       ],
       "description": "Act at +2 priority. Intercept single-target attacks aimed at your ally this turn. Spread attacks still hit both fighters.",
@@ -2338,7 +2335,7 @@
       "relatedCharacters": [
         {
           "characterid": 10,
-          "name": "Stone Guardian"
+          "name": "Gyomei Himejima"
         }
       ],
       "description": "Act after ordinary attacks. Return twice the physical HP lost this turn to the last physical attacker, up to 150 HP. Fails without a valid attacker.",
@@ -2387,7 +2384,7 @@
       "relatedCharacters": [
         {
           "characterid": 10,
-          "name": "Stone Guardian"
+          "name": "Gyomei Himejima"
         }
       ],
       "description": "Spend 15% of max HP to raise Attack by 2 stages and Defense by 1. You must have enough HP to survive.",
@@ -2427,7 +2424,7 @@
       "relatedCharacters": [
         {
           "characterid": 10,
-          "name": "Stone Guardian"
+          "name": "Gyomei Himejima"
         }
       ],
       "description": "Strike one target using your Defense and its stage boosts in place of Attack. The target defends with Defense.",
@@ -2479,7 +2476,7 @@
       "relatedCharacters": [
         {
           "characterid": 10,
-          "name": "Stone Guardian"
+          "name": "Gyomei Himejima"
         }
       ],
       "description": "Hit both opponents. Each hit has a separate 20% chance to lower that fighter's Defense by 1 stage.",
@@ -2526,12 +2523,12 @@
       "animation": "black_flash",
       "relatedCharacters": [
         {
-          "characterid": 2,
-          "name": "Sukuna"
+          "characterid": 1,
+          "name": "Satoru Gojo"
         },
         {
-          "characterid": 4,
-          "name": "Satoru Gojo"
+          "characterid": 2,
+          "name": "Sukuna"
         }
       ],
       "description": "Strike one target with 1.5 times your usual critical-hit chance. On any hit, raise your Attack and Special Attack by 1 stage each.",
