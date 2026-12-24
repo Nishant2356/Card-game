@@ -122,3 +122,24 @@
   .festive section {width:46vw}
 }
 @media(prefers-reduced-motion:reduce){.title-screen .winter-scene *,.christmas-greeting span{animation:none}.season-toggle span::after{transition:none}}
+
+.apk-download {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:fit-content; min-height:44px; margin:clamp(8px,1.8dvh,18px) auto 0;
+  padding:0 16px; border:1px solid #ffffff42; border-radius:24px;
+  background:#0b0b12d9; color:#fff5e9; text-decoration:none;
+  font-size:13px; font-weight:700; box-shadow:0 4px 14px #0004;
+}
+.apk-download svg {color:#ff836b}
+.festive .apk-download {color:#ffe6ab; border-color:#ffdb9c77; background:#071826ed}
+.festive .apk-download svg {color:inherit}
+.apk-download:is(:hover,:focus-visible) {border-color:currentColor; outline:2px solid currentColor; outline-offset:3px}
+@media(max-aspect-ratio:6/5) {
+  .title-screen section:has(.apk-download) {margin-bottom:max(2dvh,env(safe-area-inset-bottom),10px)}
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .title-screen section:has(.apk-download) {margin-block:13dvh 1dvh;width:min(41vw,56dvh)}
+  .title-screen section:has(.apk-download) .mode-list {width:100%}
+  .title-screen section:has(.apk-download) .mode-list>* {font-size:clamp(11px,3.5dvh,14px)}
+  .apk-download {margin-top:6px;font-size:11px;padding:0 7px;gap:5px}
+}

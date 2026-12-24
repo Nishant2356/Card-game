@@ -80,8 +80,8 @@
           "name": "Dismantle"
         },
         {
-          "id": 3,
-          "name": "Cleave"
+          "id": 49,
+          "name": "Black Flash"
         },
         {
           "id": 4,
@@ -92,8 +92,8 @@
           "name": "Malevonent Shrine"
         },
         {
-          "id": 49,
-          "name": "Black Flash"
+          "id": 3,
+          "name": "Cleave"
         }
       ],
       "abilities": [
