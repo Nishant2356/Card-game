@@ -1784,7 +1784,7 @@
       "affectedStats": [],
       "affectedStats2": [],
       "selfeffects": [],
-      "power": 110,
+      "power": 120,
       "accuracy": 80,
       "healamount": 0,
       "targetTypes": [
@@ -1803,7 +1803,7 @@
         }
       ],
       "description": "Slam one target with a giant fist. This physical contact attack hits harder than Gum-Gum Pistol but can miss more often. 110 power, 80% accuracy.",
-      "cooldown": 0,
+      "cooldown": 2,
       "statuseffects": [],
       "combatType": "Resolve"
     },
